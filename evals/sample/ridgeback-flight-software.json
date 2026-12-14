@@ -1,0 +1,14 @@
+{
+  "as_of": "2026-12-14",
+  "expected": {
+    "company": ["Ridgeback Aerospace Systems LLC", "Ridgeback Aerospace Systems", "Ridgeback"],
+    "role": "Software Engineer, Flight Software",
+    "type": "Full-time",
+    "sector": "Defense",
+    "location": "Huntsville, AL",
+    "mode": "On-site",
+    "salary": "",
+    "deadline": "2026-12-18",
+    "url": ""
+  }
+}

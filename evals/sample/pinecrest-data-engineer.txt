@@ -1,0 +1,18 @@
+Pinecrest Robotics is hiring a Data Engineer I
+
+We make sorting robots for small warehouses. Every robot reports telemetry once a second, and the data
+team turns that stream into the dashboards our support engineers live in.
+
+This is a fully remote role, open to anyone based in the United States.
+
+You will
+- Own two of our Airflow pipelines end to end
+- Move our oldest batch jobs from cron to dbt models with tests
+- Be on a light on-call rotation (one week in six)
+
+You have
+- A year or more of SQL and Python, from work, school or your own projects
+- Some experience with a warehouse such as Snowflake or BigQuery
+
+Compensation: $105,000 - $125,000 per year, plus equity. Full-time, with benefits from day one.
+We review applications as they come in.

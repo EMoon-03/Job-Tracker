@@ -190,6 +190,10 @@ You can use **Claude** or **ChatGPT**. Both need an API key, which is billed per
 
 Add the key to your settings file and run `jobtracker restart`. A **Fill from posting** button then appears in the top bar. To keep both installed, use `'.[claude,openai]'`. With both keys set, Claude is used; add `JOBTRACKER_AI=openai` to use ChatGPT instead. To turn it off, comment out the key and restart.
 
+### How accurate is it?
+
+`jobtracker eval-extract` scores "Fill from posting" field by field against postings you labeled by hand, and compares Claude with ChatGPT on the same set. It reports accuracy with a confidence interval, how often the model invents a value the posting doesn't state, and every miss. See [evals/README.md](evals/README.md).
+
 ## Live demo (Render + Neon, free)
 
 The public demo runs with `JOBTRACKER_DEMO=1`:
@@ -228,6 +232,8 @@ After `uv tool install .` the command is just `jobtracker`. From a checkout with
 | `jobtracker migrate` | Create or upgrade the tables |
 | `jobtracker backup [-o file.sql]` | `pg_dump` the database to a dated `.sql` file (on Windows it finds `pg_dump` in the PostgreSQL install folder) |
 | `jobtracker sync-gmail [--since YYYY-MM-DD]` | Pull new application emails from Gmail (see above) |
+| `jobtracker eval-labels folder` | Create a blank label file for each posting in a test set (see [evals/README.md](evals/README.md)) |
+| `jobtracker eval-extract folder [--ai claude] [--limit N]` | Score "Fill from posting" against the labeled postings and write a report |
 | `jobtracker import-json file.json` | Import applications, timelines included, from a JSON file. Works while the app is running. Skips company + role pairs you already have |
 
 To restore a backup into a fresh database: `createdb jobtracker && psql jobtracker < jobtracker-2026-11-17.sql`.
