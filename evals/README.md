@@ -1,3 +1,59 @@
+# Evaluations
+
+Two parts of the tracker make judgment calls, and each has a test that measures how often it is right:
+
+| What | Command | Needs | Runs in CI |
+| --- | --- | --- | --- |
+| [Gmail sync: sorting emails into kinds](#evaluating-the-gmail-syncs-email-sorting) | `jobtracker eval-email` | nothing (the rules run locally) | yes, on `evals/sample-emails/` |
+| ["Fill from a job posting"](#evaluating-fill-from-a-job-posting) | `jobtracker eval-extract` | an AI key | no: every posting is a paid API call. Its code is covered by the unit tests. |
+
+Both follow the same rules: the right answers are written down by a person before looking at any output, real data stays on your machine, and the reports give an interval as well as a percentage.
+
+# Evaluating the Gmail sync's email sorting
+
+The sync decides what each email is with hand-written rules ([classify.py](../src/jobtracker/classify.py)): `applied`, `assessment`, `assessment_done`, `interview`, `offer`, `rejected`, `viewed`, or `other` for everything it should ignore. `jobtracker eval-email` runs those same rules over emails whose kind you have written down, and reports precision and recall for each kind.
+
+## Build a test set from your own mail
+
+```fish
+uv run jobtracker eval-email-fetch evals/emails --since 2026-06-01
+```
+
+This uses the Gmail settings the sync already has. It saves each matching email as `evals/emails/ID.json` and adds a row for it to `evals/emails/labels.csv`. The folder is in `.gitignore`: these are your real emails. Harper digests and mail you sent are left out, because the rules never see them.
+
+Open `labels.csv` in a spreadsheet and fill in the `label` column, using the `date`, `from` and `subject` columns to recognize each email (open the `.json` when the subject isn't enough). Do this **before** you run the eval, for the same reason as with postings. Rows with a blank label are skipped. Running the fetch again later adds new emails and never changes a label you wrote.
+
+How to label the awkward ones:
+
+- Label what the email **is**, not what the rules will probably say.
+- An invitation to a coding test, a questionnaire with a score, or a one-way recorded video is `assessment`. A conversation with a person, or scheduling one, is `interview`.
+- "Under review" and "still in our pipeline" updates, security codes, reminders to finish an application you haven't submitted, withdrawal confirmations, job alerts, newsletters and event invitations are all `other`.
+- A confirmation that also invites you to a test is `assessment`: it's the later stage.
+
+A few hundred emails is a good size. Rare kinds stay rare (most people have many confirmations and few offers), so the report marks every kind with fewer than 5 examples.
+
+## Run it
+
+```fish
+uv run jobtracker eval-email evals/emails
+uv run jobtracker eval-email evals/sample-emails --min-accuracy 80   # what CI runs
+```
+
+It prints a summary that contains only counts and percentages, so it is safe to paste into the README. The full report, which lists every miss by subject line, is written to `report.md` inside the test-set folder and stays there.
+
+## Reading the report
+
+- **Precision** for a kind: of the emails the rules called `rejected`, the share that really were. Low precision means false alarms, such as a tracker that marks a live application as rejected.
+- **Recall** for a kind: of the emails that really were rejections, the share the rules caught. Low recall means missed updates.
+- **Macro F1** averages the kinds equally, so one rare kind done badly shows up. **Accuracy** counts emails, so it mostly reflects the common kinds. The interval on accuracy comes from resampling emails.
+- **Mix-ups** shows which kind gets mistaken for which. That table is where to look before changing a rule.
+
+When you change a rule because of a miss, the same emails can no longer tell you how good the rules are on mail they haven't seen. Fetch newer mail, label it, and score that.
+
+## The sample emails
+
+`evals/sample-emails/` holds 28 invented emails, at least one of every kind, including some written to be awkward. CI runs the eval on them and fails if accuracy drops below 80%, which catches a rule change that breaks something. They say little about accuracy on real mail.
+
 # Evaluating "Fill from a job posting"
 
 `jobtracker eval-extract` measures how often the AI fills each field correctly, on postings whose right answers you wrote down by hand. It tests the same code path the app uses, including the clean-up step that drops invalid values.

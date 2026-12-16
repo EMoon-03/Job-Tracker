@@ -1,5 +1,7 @@
 # Real postings used for the extraction eval stay local (see evals/README.md)
 evals/postings/
+# Real emails for the email-sorting eval, and its report, which quotes subject lines
+evals/emails/
 
 # Settings with secrets (Gmail app password, API keys). .env.example is the template.
 .env
@@ -17,3 +19,5 @@ __pycache__/
 .ruff_cache/
 .coverage
 htmlcov/
+# The eval writes its full report beside the emails it scored
+evals/sample-emails/report.md

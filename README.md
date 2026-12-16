@@ -214,6 +214,10 @@ Each email is processed once; the app keeps a record of what it has already hand
 
 To turn it off, remove the two lines from the settings file and run `jobtracker restart`. To revoke access completely, delete the app password in your Google account.
 
+### How accurate is the sorting?
+
+`jobtracker eval-email` scores the sync's rules against emails you have labeled by hand, and reports precision and recall for each kind of email. `jobtracker eval-email-fetch` builds that test set from your own inbox; it never leaves your machine. See [evals/README.md](evals/README.md).
+
 ## AI help (optional)
 
 Two features use an AI model. Everything else works without one.
@@ -311,6 +315,7 @@ The tests need a running PostgreSQL. They use `postgresql:///jobtracker_test` un
 - **lint:** ruff, once.
 - **test:** pytest with coverage on Python 3.11 to 3.14 against PostgreSQL 18, plus one run against PostgreSQL 16. The run fails if coverage drops below 85%; the table is on the run's summary page.
 - **test (Windows):** pytest on Windows, against the PostgreSQL that GitHub's Windows machines come with.
+- **evals:** scores the email-sorting rules on the sample emails and fails below 80% accuracy; the table is on the run's summary page.
 - **docker:** builds the image, starts it with `docker compose`, and checks that the app answers and can save an application.
 
 Ruff checks for mistakes (syntax errors, undefined names, unused imports, likely bugs), import order, and outdated syntax. Line length, formatting and types are not checked.
