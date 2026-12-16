@@ -112,6 +112,20 @@ jobs:
         shell: bash
         run: uv run jobtracker eval-email evals/sample-emails --min-accuracy 80 | tee -a "$GITHUB_STEP_SUMMARY"
 
+  extension:
+    name: browser extension
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: extension
+    steps:
+      - uses: actions/checkout@v6
+      # Uses the Node.js that the runner already has.
+      - run: npm ci
+      # Type-checks, builds dist/ and runs the unit tests.
+      - run: npm test
+
   docker:
     runs-on: ubuntu-latest
     timeout-minutes: 10

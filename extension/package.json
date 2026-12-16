@@ -1,0 +1,17 @@
+{
+  "name": "job-tracker-extension",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Save the job posting you're looking at to your local Job Tracker.",
+  "type": "module",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "build": "tsc -p . && node scripts/copy.mjs",
+    "test": "npm run build && node --test dist/test/guess.test.js"
+  },
+  "devDependencies": {
+    "@types/chrome": "^0.1.0",
+    "@types/node": "^22.0.0",
+    "typescript": "^5.6.0"
+  }
+}

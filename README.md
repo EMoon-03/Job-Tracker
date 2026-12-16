@@ -18,6 +18,7 @@ A job application tracker that replaced my Excel sheet. A FastAPI backend stores
 - **Next steps.** Each application can have a "next step" and a date (say, *CodeSignal OA, Thu*), shown on its card and flagged once it's due.
 - **Keyboard-first.** Press `?` in the app for the full list of shortcuts.
 - **Light and dark.** Follows your system setting. The sun/moon button (or `T`) switches it, and switching back to your system's theme makes the app follow the system again.
+- **Browser extension.** A toolbar button that saves the posting you're looking at to the wishlist, with its text. See [extension/README.md](extension/README.md).
 - **Calendar files.** **Calendar ↓** on an application downloads its next step (an interview, an assessment due date) or apply-by date as an `.ics` event; **Export → Calendar file** gets all of them. Events are all-day, and importing a newer file updates them in place.
 - **Excel in and out.** Import an `.xlsx`/`.csv` file, or paste cells copied from Excel. Export to `.xlsx` or CSV.
 - **Fill from a job posting (optional).** Paste a posting and Claude or ChatGPT fills in the company, role, location, pay and deadline. See [AI help](#ai-help-optional).
@@ -372,6 +373,7 @@ The tests need a running PostgreSQL. They use `postgresql:///jobtracker_test` un
 - **test:** pytest with coverage on Python 3.11 to 3.14 against PostgreSQL 18 with pgvector, plus one run against PostgreSQL 16. The run fails if coverage drops below 85%; the table is on the run's summary page.
 - **test (Windows):** pytest on Windows, against the PostgreSQL that GitHub's Windows machines come with. It has no pgvector, so the resume-match tests are skipped there.
 - **evals:** scores the email-sorting rules on the sample emails and fails below 80% accuracy; the table is on the run's summary page.
+- **browser extension:** type-checks and builds the extension and runs its unit tests.
 - **docker:** builds the image, starts it with `docker compose`, and checks that the app answers and can save an application. It also runs one resume match with the real local model.
 
 Ruff checks for mistakes (syntax errors, undefined names, unused imports, likely bugs), import order, and outdated syntax. Line length, formatting and types are not checked.
