@@ -16,6 +16,8 @@ dependencies = [
 # AI help ("Fill from a job posting", Gmail fallback): install one and set its key.
 claude = ["anthropic>=0.40"]           # ANTHROPIC_API_KEY
 openai = ["openai>=1.40"]              # OPENAI_API_KEY (ChatGPT)
+# Resume match with a model that runs on this machine (downloads about 70 MB on first use).
+match = ["fastembed>=0.5"]
 
 [project.scripts]
 jobtracker = "jobtracker.cli:main"

@@ -58,6 +58,7 @@ class ApplicationIn(BaseModel):
     url: str = Field(default="", max_length=2000)
     resume: str = Field(default="", max_length=300)
     notes: str = Field(default="", max_length=20000)
+    posting: str = Field(default="", max_length=30000)       # the posting's text, for the resume match
     events: list[Event] = Field(default_factory=list, max_length=500)
     createdAt: int | None = None  # epoch milliseconds, optional
 
@@ -82,3 +83,8 @@ class ExtractIn(BaseModel):
 
 class GmailSyncIn(BaseModel):
     since: dt.date | None = None
+
+
+class ResumeIn(BaseModel):
+    name: str = Field(min_length=1, max_length=300)
+    text: str = Field(min_length=1, max_length=40000)

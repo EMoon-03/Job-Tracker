@@ -14,9 +14,9 @@ from fastapi import Depends, FastAPI, HTTPException, Request, Response
 from fastapi.responses import JSONResponse, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
 
-from . import db, demo, extract, gmail_sync
+from . import db, demo, extract, gmail_sync, match
 from .config import Settings, get_settings
-from .models import ApplicationIn, BulkItem, ExtractIn, GmailSyncIn
+from .models import ApplicationIn, BulkItem, ExtractIn, GmailSyncIn, ResumeIn
 
 log = logging.getLogger("jobtracker")
 
@@ -141,6 +141,42 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             raise HTTPException(503, str(e)) from e
         except Exception as e:  # network/API/parse problems
             raise HTTPException(502, f"Couldn't read that posting: {e}") from e
+
+    # ---- resume match (pgvector + an embedding model; all optional) ----
+    @app.get("/api/match/status")
+    def match_status(c=Depends(conn)):
+        if settings.demo_mode:
+            return {"available": False, "reason": "The resume match is turned off in the demo.", "model": ""}
+        return match.status(c, settings)
+
+    @app.get("/api/resumes")
+    def list_resumes(c=Depends(conn)):
+        return match.list_resumes(c)
+
+    @app.put("/api/resumes")
+    def put_resume(body: ResumeIn, c=Depends(conn)):
+        no_demo("Saving a resume")
+        match.save_resume(c, body.name, body.text)
+        return match.list_resumes(c)
+
+    @app.delete("/api/resumes", status_code=204)
+    def delete_resume(name: str, c=Depends(conn)):
+        no_demo("Deleting a resume")
+        match.delete_resume(c, name)
+        return Response(status_code=204)
+
+    @app.get("/api/applications/{app_id}/match")
+    def match_application(app_id: UUID, resume: str, c=Depends(conn)):
+        no_demo("The resume match")
+        try:
+            return match.fit(c, settings, str(app_id), resume)
+        except LookupError as e:
+            raise HTTPException(404, "Application not found") from e
+        except match.MatchError as e:
+            raise HTTPException(409, str(e)) from e
+        except Exception as e:  # the model couldn't be downloaded, the API refused, ...
+            log.exception("resume match failed")
+            raise HTTPException(502, f"The embedding model failed: {type(e).__name__}: {e}") from e
 
     # ---- Gmail sync (IMAP + app password) ----
     @app.get("/api/gmail/status")

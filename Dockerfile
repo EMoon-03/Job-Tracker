@@ -15,23 +15,25 @@ WORKDIR /app
 
 # Dependencies first. This layer is reused until pyproject.toml or uv.lock changes,
 # so editing the app's own code doesn't reinstall everything.
-# Both AI clients are included, so "Fill from posting" works once a key is set.
+# Both AI clients are included, so "Fill from posting" works once a key is set, and so is the
+# local embedding model's runtime for the resume match.
 RUN --mount=type=cache,target=/root/.cache/uv \
     --mount=type=bind,source=uv.lock,target=uv.lock \
     --mount=type=bind,source=pyproject.toml,target=pyproject.toml \
-    uv sync --locked --no-dev --no-install-project --extra claude --extra openai
+    uv sync --locked --no-dev --no-install-project --extra claude --extra openai --extra match
 
 # Then the app itself, installed as a normal package (not a link back to /app/src).
 COPY pyproject.toml uv.lock README.md ./
 COPY src ./src
 RUN --mount=type=cache,target=/root/.cache/uv \
-    uv sync --locked --no-dev --no-editable --extra claude --extra openai
+    uv sync --locked --no-dev --no-editable --extra claude --extra openai --extra match
 
 
 # ---- runtime: the same base image plus the finished virtual environment, nothing else
 FROM python:3.13-slim
 
-RUN useradd --create-home --uid 10001 app
+# /cache holds the embedding model; compose.yaml mounts a volume there.
+RUN useradd --create-home --uid 10001 app && mkdir /cache && chown app:app /cache
 
 COPY --from=build --chown=app:app /app/.venv /app/.venv
 
@@ -40,7 +42,8 @@ COPY --from=build --chown=app:app /app/.venv /app/.venv
 ENV PATH="/app/.venv/bin:$PATH" \
     PYTHONUNBUFFERED=1 \
     JOBTRACKER_HOST=0.0.0.0 \
-    JOBTRACKER_PORT=8765
+    JOBTRACKER_PORT=8765 \
+    FASTEMBED_CACHE_PATH=/cache/fastembed
 
 USER app
 WORKDIR /home/app

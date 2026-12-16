@@ -43,7 +43,8 @@ jobs:
             postgres: "16"
     services:
       postgres:
-        image: postgres:${{ matrix.postgres }}
+        # PostgreSQL with the pgvector extension, which the resume match needs.
+        image: pgvector/pgvector:pg${{ matrix.postgres }}
         env:
           POSTGRES_PASSWORD: postgres
           POSTGRES_DB: jobtracker_test
@@ -130,6 +131,27 @@ jobs:
             --header 'Content-Type: application/json' \
             --data '{"company": "Smoke Test Co", "role": "Engineer", "stage": "applied", "appliedDate": "2026-12-01", "events": []}'
           curl --fail --silent --show-error http://localhost:8765/api/applications | grep --quiet 'Smoke Test Co'
+      - name: Resume match with the real local model
+        # The only place the real embedding model runs: it downloads about 70 MB on first use.
+        run: |
+          set -euo pipefail
+          base=http://localhost:8765
+          curl --fail --silent --show-error $base/api/match/status | tee /dev/stderr | grep --quiet '"available":true'
+          put() { curl --fail --silent --show-error --output /dev/null --request PUT "$base$1" --header 'Content-Type: application/json' --data "$2"; }
+          ml=$(python3 -c 'import uuid; print(uuid.uuid4())'); web=$(python3 -c 'import uuid; print(uuid.uuid4())'); ds=$(python3 -c 'import uuid; print(uuid.uuid4())')
+          put /api/applications/$ml '{"company": "Harborline", "role": "ML Intern", "events": [], "posting": "Machine Learning Intern. Train and evaluate neural networks in Python with PyTorch, and deploy models on AWS with Docker."}'
+          put /api/applications/$ds '{"company": "Pinecrest", "role": "Applied Scientist", "events": [], "posting": "Applied Scientist Intern. Deep learning research, model training and evaluation in PyTorch."}'
+          put /api/applications/$web '{"company": "Quillmark", "role": "Frontend Engineer", "events": [], "posting": "Frontend Engineer. Build accessible web interfaces with TypeScript, React and CSS."}'
+          put /api/resumes '{"name": "cv", "text": "Graduate student in machine learning. Trained neural networks in PyTorch and Python, and shipped models with Docker."}'
+          curl --fail --silent --show-error "$base/api/applications/$ml/match?resume=cv" | tee fit.json
+          python3 - <<'PY'
+          import json
+          fit = json.load(open("fit.json"))
+          assert fit["model"] == "local:BAAI/bge-small-en-v1.5", fit["model"]
+          assert 50 <= fit["score"] <= 100 and fit["postings"] == 3, fit
+          assert fit["missing"] == ["AWS"] and "PyTorch" in fit["matched"], fit
+          assert [s["company"] for s in fit["similar"]] == ["Pinecrest", "Quillmark"], fit["similar"]   # the other ML role is closer
+          PY
       - name: Show container logs
         if: failure()
         run: docker compose logs

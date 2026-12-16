@@ -35,6 +35,8 @@ class Settings:
     ai_provider: str = ""          # "claude", "openai", or "" = whichever has a key (Claude first)
     password: str | None = None
     repo_url: str = ""
+    embed_provider: str = ""       # "local", "openai", or "" = local if installed, else OpenAI if it has a key
+    embed_model: str = ""          # "" = the provider's default
 
 
 def config_dir() -> Path:
@@ -75,6 +77,8 @@ def get_settings() -> Settings:
         ai_provider=(os.getenv("JOBTRACKER_AI") or "").strip().lower(),
         password=os.getenv("JOBTRACKER_PASSWORD") or None,
         repo_url=(os.getenv("JOBTRACKER_REPO_URL") or "").strip(),
+        embed_provider=(os.getenv("JOBTRACKER_EMBED") or "").strip().lower(),
+        embed_model=(os.getenv("JOBTRACKER_EMBED_MODEL") or "").strip(),
     )
 
 
