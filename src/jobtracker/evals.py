@@ -270,12 +270,12 @@ def summarize(result: dict) -> dict:
     for i, a in enumerate(names):
         for b in names[i + 1:]:
             rows, a_only, b_only = [], 0, 0
-            for ca, cb in zip(result["providers"][a]["cases"], result["providers"][b]["cases"]):
+            for ca, cb in zip(result["providers"][a]["cases"], result["providers"][b]["cases"], strict=True):
                 right_a = [ca["outcomes"][f] == "correct" for f in ca["outcomes"]]
                 right_b = [cb["outcomes"][f] == "correct" for f in ca["outcomes"]]
                 rows.append((sum(right_a), sum(right_b), len(right_a)))
-                a_only += sum(x and not y for x, y in zip(right_a, right_b))
-                b_only += sum(y and not x for x, y in zip(right_a, right_b))
+                a_only += sum(x and not y for x, y in zip(right_a, right_b, strict=True))
+                b_only += sum(y and not x for x, y in zip(right_a, right_b, strict=True))
             out["pairs"].append({"a": a, "b": b, "gap": _gap(rows), "interval": _interval(rows, _gap),
                                  "a_only": a_only, "b_only": b_only})
     return out

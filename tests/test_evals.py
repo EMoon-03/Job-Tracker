@@ -162,8 +162,8 @@ def _result(marks_by_ai):
         providers[name] = {"label": extract.PROVIDERS[name][1], "model": "m", "cases": [
             {"name": f"p{i}", "seconds": 1.0 + i, "error": None,
              "expected": {f: ["x"] for f in evals.FIELDS[:len(marks)]},
-             "predicted": {f: "x" if ok else "y" for f, ok in zip(evals.FIELDS, marks)},
-             "outcomes": {f: "correct" if ok else "wrong" for f, ok in zip(evals.FIELDS, marks)}}
+             "predicted": {f: "x" if ok else "y" for f, ok in zip(evals.FIELDS, marks, strict=False)},
+             "outcomes": {f: "correct" if ok else "wrong" for f, ok in zip(evals.FIELDS, marks, strict=False)}}
             for i, marks in enumerate(postings)]}
     return {"ran_at": "2026-12-14T10:00:00", "prompt": evals.prompt_id(), "postings": len(postings), "providers": providers}
 
