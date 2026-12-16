@@ -1,0 +1,46 @@
+# Run the tracker and its own PostgreSQL with:  docker compose up --build -d
+# Then open http://localhost:8765. See "Docker" in the README.
+name: job-tracker
+
+services:
+  db:
+    image: postgres:18
+    environment:
+      POSTGRES_USER: jobtracker
+      POSTGRES_PASSWORD: jobtracker
+      POSTGRES_DB: jobtracker
+    volumes:
+      # PostgreSQL 18+ images keep data in a versioned folder under this path
+      # (older ones used /var/lib/postgresql/data).
+      - pgdata:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U jobtracker -d jobtracker"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+    # No "ports:" here on purpose: only the app can reach the database.
+
+  app:
+    build: .
+    image: job-tracker
+    depends_on:
+      db:
+        condition: service_healthy
+    # Optional settings (Gmail, AI keys, JOBTRACKER_PASSWORD) come from .env if it exists.
+    env_file:
+      - path: .env
+        required: false
+    # These win over anything in .env: in Docker the database is always the "db" service.
+    environment:
+      DATABASE_URL: postgresql://jobtracker:jobtracker@db:5432/jobtracker
+      JOBTRACKER_HOST: 0.0.0.0
+      JOBTRACKER_PORT: "8765"
+    ports:
+      # Reachable from this computer only. To use another port on your side:
+      #   JOBTRACKER_DOCKER_PORT=8766 docker compose up -d
+      - "127.0.0.1:${JOBTRACKER_DOCKER_PORT:-8765}:8765"
+    restart: unless-stopped
+
+volumes:
+  pgdata:

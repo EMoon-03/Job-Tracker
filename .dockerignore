@@ -1,0 +1,21 @@
+# Keep the build context small and keep secrets and local state out of the image.
+# The image only needs pyproject.toml, uv.lock, README.md and src/.
+.git
+.github
+.venv
+.env
+.env.*
+!.env.example
+__pycache__
+*.py[cod]
+.pytest_cache
+.ruff_cache
+docs
+tests
+evals
+sql
+# `jobtracker backup` dumps; the migrations under src/ are not matched by this
+jobtracker-*.sql
+Dockerfile
+compose.yaml
+render.yaml
