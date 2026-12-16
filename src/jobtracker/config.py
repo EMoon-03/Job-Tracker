@@ -37,6 +37,7 @@ class Settings:
     repo_url: str = ""
     embed_provider: str = ""       # "local", "openai", or "" = local if installed, else OpenAI if it has a key
     embed_model: str = ""          # "" = the provider's default
+    watch_hours: float = 6.0       # how often the running app re-checks watched job boards; 0 = only when asked
 
 
 def config_dir() -> Path:
@@ -79,7 +80,15 @@ def get_settings() -> Settings:
         repo_url=(os.getenv("JOBTRACKER_REPO_URL") or "").strip(),
         embed_provider=(os.getenv("JOBTRACKER_EMBED") or "").strip().lower(),
         embed_model=(os.getenv("JOBTRACKER_EMBED_MODEL") or "").strip(),
+        watch_hours=_hours(os.getenv("JOBTRACKER_WATCH_HOURS")),
     )
+
+
+def _hours(v: str | None) -> float:
+    try:
+        return max(0.0, float(v)) if v and v.strip() else 6.0
+    except ValueError:
+        return 6.0
 
 
 def _flag(v: str | None) -> bool:

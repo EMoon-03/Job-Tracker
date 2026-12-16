@@ -20,6 +20,7 @@ A job application tracker that replaced my Excel sheet. A FastAPI backend stores
 - **Light and dark.** Follows your system setting. The sun/moon button (or `T`) switches it, and switching back to your system's theme makes the app follow the system again.
 - **Excel in and out.** Import an `.xlsx`/`.csv` file, or paste cells copied from Excel. Export to `.xlsx` or CSV.
 - **Fill from a job posting (optional).** Paste a posting and Claude or ChatGPT fills in the company, role, location, pay and deadline. See [AI help](#ai-help-optional).
+- **Watchlist.** Follow companies' Greenhouse, Lever and Ashby job boards: new roles matching your keywords land on the wishlist, and a role is flagged when its posting is taken down. See [Watchlist](#watchlist).
 - **Resume fit (optional).** Compare a posting with one of your resumes: a similarity score, the skills the posting asks for that the resume lacks, and the most similar roles you already track. Vectors are stored and searched in PostgreSQL with pgvector. See [Resume fit](#resume-fit-optional).
 - **Gmail sync.** Finds application confirmations, assessment invites, interview requests and rejections in your inbox. New applications are added automatically, and stage changes wait for you to accept them.
 - **Plain SQL underneath.** Two tables and a reporting view. Query them from `psql` (see `sql/queries.sql`).
@@ -240,6 +241,24 @@ Add the key to your settings file and run `jobtracker restart`. A **Fill from po
 ### How accurate is it?
 
 `jobtracker eval-extract` scores "Fill from posting" field by field against postings you labeled by hand, and compares Claude with ChatGPT on the same set. It reports accuracy with a confidence interval, how often the model invents a value the posting doesn't state, and every miss. See [evals/README.md](evals/README.md).
+
+## Watchlist
+
+**Watchlist** in the top bar follows companies' public job boards, so new roles reach your wishlist without you checking each site.
+
+1. Paste the address of a company's job list. Three systems are supported, because they publish their boards as open data: **Greenhouse** (`job-boards.greenhouse.io/acme`), **Lever** (`jobs.lever.co/acme`) and **Ashby** (`jobs.ashbyhq.com/acme`). Open any posting on the company's careers page and look at the address to see which one it uses.
+2. Give keywords such as `intern, new grad, machine learning`. A role is added only if its title contains one of them as whole words (`intern` doesn't match "Internal Tools"). Leave it blank to take every role.
+3. Matching roles appear on the wishlist with their location, link and full posting text, which makes them ready for [Resume fit](#resume-fit-optional).
+
+After that:
+
+- The running tracker re-checks each board every 6 hours (`JOBTRACKER_WATCH_HOURS`; `0` turns that off). **Check all now** and `jobtracker watch-poll` do it on demand.
+- A role you already track (same link, or same company and nearly the same title) is linked, not added twice.
+- When a posting disappears from the board, its card says **Posting closed** and, if it is still on your wishlist, it shows up under Needs attention. If the posting comes back, the flag clears.
+- At most 25 roles per company are added in one check; the rest follow on the next ones. That keeps a loose keyword from burying your board.
+- **Stop watching** removes the company from the list and keeps the roles it added.
+
+Companies on other systems (Workday, iCIMS, their own sites) can't be watched: those don't offer an open list.
 
 ## Resume fit (optional)
 

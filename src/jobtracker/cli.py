@@ -35,6 +35,8 @@ def main(argv: list[str] | None = None) -> None:
     gs = sub.add_parser("sync-gmail", help="pull new application emails from Gmail (needs GMAIL_* in .env)")
     gs.add_argument("--since", help="scan mail from this date (YYYY-MM-DD); default: since the last sync")
 
+    sub.add_parser("watch-poll", help="check every watched job board now (the running app does this on its own)")
+
     ev = sub.add_parser("eval-extract", help="measure 'Fill from a job posting' against hand-labeled postings")
     ev.add_argument("folder", help="folder of name.txt postings with name.json labels (see evals/README.md)")
     ev.add_argument("--ai", action="append", choices=["claude", "openai"],
@@ -90,6 +92,22 @@ def main(argv: list[str] | None = None) -> None:
         from .install import ensure_database
         if ensure_database(s.database_url):
             print("Created the database.")
+
+    if cmd == "watch-poll":
+        from . import boards, db
+        pool = db.make_pool(s.database_url)
+        with pool.connection() as conn:
+            db.migrate(conn)
+            result = boards.poll(conn)
+        if result["busy"]:
+            sys.exit("A job-board check is already running.")
+        for b in result["boards"]:
+            print(f"{b['company']}: " + (b["error"] or f"{b['open']} open, {b['matching']} match your keywords, "
+                  f"{len(b['added'])} added to the wishlist, {len(b['closed'])} taken down"
+                  + (f", {b['held']} more will be added next time" if b["held"] else "")))
+        if not result["boards"]:
+            print("No job boards are watched yet. Add one from the app: Watchlist.")
+        return
 
     if cmd == "sync-gmail":
         from . import db, gmail_sync
