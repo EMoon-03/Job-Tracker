@@ -35,6 +35,7 @@ COLUMNS: dict[str, str] = {
     "resume": "resume",
     "notes": "notes",
     "posting": "posting",
+    "postingClosed": "posting_closed_on",
 }
 
 

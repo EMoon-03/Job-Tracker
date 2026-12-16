@@ -51,6 +51,7 @@ class ApplicationIn(BaseModel):
     appliedDate: dt.date | None = None
     deadline: dt.date | None = None
     followUp: dt.date | None = None
+    postingClosed: dt.date | None = None      # set by the job-board watch when the posting is taken down
     nextStep: str = Field(default="", max_length=300)
     source: str = Field(default="", max_length=100)
     referral: str = Field(default="", max_length=200)
@@ -62,7 +63,7 @@ class ApplicationIn(BaseModel):
     events: list[Event] = Field(default_factory=list, max_length=500)
     createdAt: int | None = None  # epoch milliseconds, optional
 
-    _blank_dates = field_validator("appliedDate", "deadline", "followUp", mode="before")(_blank_to_none)
+    _blank_dates = field_validator("appliedDate", "deadline", "followUp", "postingClosed", mode="before")(_blank_to_none)
 
     @field_validator("company")
     @classmethod
@@ -83,6 +84,15 @@ class ExtractIn(BaseModel):
 
 class GmailSyncIn(BaseModel):
     since: dt.date | None = None
+
+
+class BoardIn(BaseModel):
+    # Either a board address (https://jobs.lever.co/acme) or a provider plus the name from the address.
+    url: str = Field(default="", max_length=500)
+    provider: str = Field(default="", max_length=20)
+    token: str = Field(default="", max_length=80)
+    company: str = Field(default="", max_length=200)
+    keywords: str = Field(default="", max_length=500)
 
 
 class ResumeIn(BaseModel):

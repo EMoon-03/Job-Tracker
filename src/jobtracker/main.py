@@ -14,13 +14,14 @@ from fastapi import Depends, FastAPI, HTTPException, Request, Response
 from fastapi.responses import JSONResponse, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
 
-from . import db, demo, extract, gmail_sync, match
+from . import boards, db, demo, extract, gmail_sync, match
 from .config import Settings, get_settings
-from .models import ApplicationIn, BulkItem, ExtractIn, GmailSyncIn, ResumeIn
+from .models import ApplicationIn, BoardIn, BulkItem, ExtractIn, GmailSyncIn, ResumeIn
 
 log = logging.getLogger("jobtracker")
 
 DEMO_RESET_SECONDS = 60 * 60
+WATCH_CHECK_SECONDS = 15 * 60       # how often the running app looks for a job board that is due
 DEMO_MAX_APPLICATIONS = 150
 MAX_BODY_BYTES = 10_000_000         # local use: big JSON imports are fine
 DEMO_MAX_BODY_BYTES = 100_000
@@ -38,14 +39,36 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 demo.reset(conn)
         app.state.pool = pool
         resetter = asyncio.create_task(_reset_demo_forever(pool)) if settings.demo_mode else None
+        watcher = (asyncio.create_task(_watch_boards_forever(pool))
+                   if settings.watch_hours > 0 and not settings.demo_mode else None)
         try:
             yield
         finally:
-            if resetter:
-                resetter.cancel()
-                with suppress(asyncio.CancelledError):
-                    await resetter
+            for task in (resetter, watcher):
+                if task:
+                    task.cancel()
+                    with suppress(asyncio.CancelledError):
+                        await task
             pool.close()
+
+    async def _watch_boards_forever(pool):
+        """Re-check watched job boards once they are `watch_hours` old. Errors are logged, never fatal."""
+        await asyncio.sleep(60)                        # let the app finish starting
+        while True:
+            try:
+                await asyncio.to_thread(_poll_due_boards, pool)
+            except Exception:
+                log.exception("job-board check failed")
+            await asyncio.sleep(WATCH_CHECK_SECONDS)
+
+    def _poll_due_boards(pool):
+        with pool.connection() as c:
+            due = c.execute(
+                """SELECT id FROM watched_boards
+                   WHERE last_polled_at IS NULL OR last_polled_at < now() - make_interval(secs => %s)""",
+                (settings.watch_hours * 3600,)).fetchall()
+            for row in due:
+                boards.poll(c, board_id=row["id"])
 
     async def _reset_demo_forever(pool):
         while True:
@@ -177,6 +200,38 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         except Exception as e:  # the model couldn't be downloaded, the API refused, ...
             log.exception("resume match failed")
             raise HTTPException(502, f"The embedding model failed: {type(e).__name__}: {e}") from e
+
+    # ---- job-board watch (public Greenhouse, Lever and Ashby boards) ----
+    @app.get("/api/boards")
+    def list_boards(c=Depends(conn)):
+        return boards.list_boards(c)
+
+    @app.post("/api/boards")
+    def add_board(body: BoardIn, c=Depends(conn)):
+        no_demo("Watching a job board")
+        try:
+            provider, token = boards.parse_address(body.url) if body.url.strip() else (body.provider, body.token.strip())
+            boards.fetch(provider.strip().lower(), token)            # fail now if there is no such board
+            board_id = boards.add_board(c, provider, token, body.company, body.keywords)
+        except boards.BoardError as e:
+            raise HTTPException(422, str(e)) from e
+        c.commit()
+        result = boards.poll(c, board_id=board_id)
+        return {"boards": boards.list_boards(c), "result": (result["boards"] or [None])[0]}
+
+    @app.delete("/api/boards/{board_id}", status_code=204)
+    def remove_board(board_id: int, c=Depends(conn)):
+        no_demo("Changing the watchlist")
+        boards.remove_board(c, board_id)
+        return Response(status_code=204)
+
+    @app.post("/api/boards/poll")
+    def poll_boards(c=Depends(conn)):
+        no_demo("Checking job boards")
+        result = boards.poll(c)
+        if result["busy"]:
+            raise HTTPException(409, "A job-board check is already running.")
+        return {"boards": boards.list_boards(c), "results": result["boards"]}
 
     # ---- Gmail sync (IMAP + app password) ----
     @app.get("/api/gmail/status")

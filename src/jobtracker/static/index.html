@@ -334,6 +334,15 @@ tr.row:focus{outline:none}
 .fit-sim button:hover,.fit-sim button:focus-visible{background:var(--line)}
 .fit-sim .n{margin-left:auto;color:var(--muted);font-variant-numeric:tabular-nums}
 .cv-list{display:flex;flex-direction:column;gap:6px;margin:0;padding:0;list-style:none}
+.wl{display:flex;flex-direction:column;gap:8px;margin:0;padding:0;list-style:none}
+.wl li{border:1px solid var(--line);border-radius:10px;padding:10px 12px;display:flex;gap:10px;align-items:flex-start}
+.wl .n{flex:1;min-width:0;font-size:14px}
+.wl .n b{font-size:15px}
+.wl .err{color:var(--s-rejected)}
+.wl-add{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.wl-add .full{grid-column:1/-1}
+@media (max-width:560px){ .wl-add{grid-template-columns:1fr} }
+.c-meta .gone{color:var(--s-rejected);border-color:var(--s-rejected)}
 .cv-list li{display:flex;gap:8px;align-items:center}
 .cv-list .n{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .tl-add input[type=date]{flex:0 0 150px}
@@ -392,6 +401,7 @@ tr.row:focus{outline:none}
       <button class="btn hidden" id="btn-gmail" type="button">
         <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="1.5" y="3" width="13" height="10" rx="1.5"/><path d="m2 4 6 4.5L14 4"/></svg><span>Sync Gmail</span> <kbd>G</kbd></button>
       <button class="btn hidden" id="btn-paste" type="button">Fill from posting</button>
+      <button class="btn" id="btn-watch" type="button">Watchlist</button>
       <button class="btn" id="btn-import" type="button">Import</button>
       <button class="btn" id="btn-export" type="button">Export</button>
       <button class="btn icon ghost" id="btn-theme" type="button" aria-label="Switch to dark mode" title="Dark mode (T)">
@@ -798,7 +808,9 @@ function queueItems(){
   const t = TODAY(); const out = [];
   for (const [id, a] of state.apps) {
     if (CLOSED.has(a.stage)) continue;
-    if (a.followUp && a.followUp <= t) {
+    if (a.stage === 'wishlist' && a.postingClosed) {
+      out.push({id, a, kind:'closed', sev:'late', key: a.postingClosed, text: `Posting was taken down ${relDay(a.postingClosed)}`});
+    } else if (a.followUp && a.followUp <= t) {
       const late = a.followUp < t;
       out.push({id, a, kind:'follow', sev: late ? 'late' : 'due', key: a.followUp,
         text: `${a.nextStep || 'Follow up'} · ${late ? `was due ${relDay(a.followUp)}` : 'today'}`});
@@ -828,6 +840,7 @@ function renderQueue(){
       let acts;
       if (it.kind === 'follow') acts = `<button class="btn small" data-act="followed" data-id="${i}" type="button">Done</button><button class="btn small ghost" data-act="snooze" data-id="${i}" type="button">+3 days</button>`;
       else if (it.kind === 'deadline') acts = `<button class="btn small" data-act="applied" data-id="${i}" type="button">Mark applied</button><button class="btn small ghost" data-act="open" data-id="${i}" type="button">Open</button>`;
+      else if (it.kind === 'closed') acts = `<button class="btn small" data-act="open" data-id="${i}" type="button">Open</button><button class="btn small ghost" data-act="keep" data-id="${i}" type="button">Keep anyway</button>`;
       else acts = `<button class="btn small" data-act="snooze" data-id="${i}" type="button">Remind me in 3 days</button><button class="btn small ghost" data-act="ghosted" data-id="${i}" type="button">Mark ghosted</button>`;
       return `<div class="q-row"><span class="sev ${it.sev}"></span>${mgHTML(it.a.company)}
         <div class="q-who" data-act="open" data-id="${i}"><b>${esc(it.a.company || 'Untitled')}</b><span>${esc(it.a.role || STAGE_LABEL[it.a.stage])}</span></div>
@@ -923,6 +936,7 @@ function cardHTML(a){
   // Where and how much; type and sector live in the filters and the details panel.
   const meta = [a.mode === 'Remote' ? 'Remote' : (a.location || a.mode), a.salary].filter(Boolean);
   const nx = nextInfo(a);
+  const gone = a.stage === 'wishlist' && !!a.postingClosed;
   const since = stageSince(a);
   const days = since ? daysBetween(since, TODAY()) : null;
   const fur = furthestPipe(a);
@@ -932,7 +946,7 @@ function cardHTML(a){
   return `<article class="card${state.focusId === a.id ? ' kf' : ''}" draggable="true" tabindex="0" data-id="${esc(a.id)}" style="--c:var(--s-${a.stage})"
       aria-label="${esc(`${a.company || 'Untitled'}, ${a.role || ''}, ${STAGE_LABEL[a.stage]}`)}">
     <div class="c-head">${mgHTML(a.company)}<div class="c-title"><div class="co">${esc(a.company || 'Untitled')}</div>${a.role ? `<div class="role">${esc(a.role)}</div>` : ''}</div></div>
-    ${meta.length ? `<div class="c-meta">${meta.map(m => `<span>${esc(m)}</span>`).join('')}</div>` : ''}
+    ${meta.length || gone ? `<div class="c-meta">${meta.map(m => `<span>${esc(m)}</span>`).join('')}${gone ? '<span class="gone">Posting closed</span>' : ''}</div>` : ''}
     ${nx ? `<div class="c-next ${nx.sev}"><span class="what">${esc(nx.what)}</span>${nx.when ? `<span class="when">${esc(nx.when)}</span>` : ''}</div>` : ''}
     ${a.stage === 'wishlist' ? '' : `<div class="c-foot">${foot}</div>`}
   </article>`;
@@ -1294,6 +1308,58 @@ function saveDrawer(){
   markDirty(false); closeDrawer(true);
   toast(`Saved ${d.company}.`, 2200);
 }
+
+/* ================= job-board watchlist ================= */
+async function openWatch(){
+  let boards = [];
+  const row = b => `<li><div class="n"><b>${esc(b.company)}</b> <span class="muted">${esc(b.providerLabel)} · ${esc(b.token)}</span><br>
+      ${b.error ? `<span class="err">${esc(b.error)}</span>` : `${b.open} open, ${b.matching} match${b.keywords ? ` “${esc(b.keywords)}”` : ' (no keywords: every role)'}, ${b.added} on your board`}
+      <span class="muted"> · ${b.polledAt ? 'checked ' + ago(b.polledAt) : 'not checked yet'}</span></div>
+      <button class="btn ghost small" data-wl-del="${b.id}" type="button">Stop watching</button></li>`;
+  const list = () => boards.length ? `<ul class="wl">${boards.map(row).join('')}</ul>` : '<p>No companies yet.</p>';
+  openModal(`<h2 id="modal-title">Watchlist</h2>
+    <p>Watch a company's Greenhouse, Lever or Ashby job board. New roles whose title contains one of your keywords are added to the wishlist, and a role is flagged if its posting is taken down. Boards are checked every few hours while the tracker runs.</p>
+    <div id="wl-list"><p class="muted">Loading…</p></div>
+    <div class="wl-add">
+      <input class="full" id="wl-url" type="url" placeholder="Board address, e.g. https://jobs.lever.co/acme" aria-label="Job board address">
+      <input id="wl-keys" placeholder="Keywords: intern, new grad, machine learning" aria-label="Title keywords, comma-separated">
+      <input id="wl-name" placeholder="Company name (optional)" aria-label="Company name">
+    </div>
+    <div class="btns"><span class="muted" id="wl-status" style="margin-right:auto;font-size:13px"></span>
+      <button class="btn ghost" data-close type="button">Done</button>
+      <button class="btn" id="wl-poll" type="button">Check all now</button>
+      <button class="btn accent" id="wl-add" type="button">Watch this board</button></div>`);
+  const show = () => { const el = $('#wl-list'); if (el) el.innerHTML = list(); };
+  const say = t => { const el = $('#wl-status'); if (el) el.textContent = t; };
+  const summary = r => !r ? '' : r.error ? r.error : `${r.company}: ${r.open} open, ${r.matching} match, ${r.added.length} added`
+    + (r.held ? `, ${r.held} more next time` : '') + (r.closed.length ? `, ${r.closed.length} taken down` : '') + '.';
+  box.onclick = async e => {
+    if (e.target.closest('[data-close]')) { closeModal(); return; }
+    const del = e.target.closest('[data-wl-del]');
+    const busy = on => box.querySelectorAll('#wl-add, #wl-poll').forEach(b => { b.disabled = on; });
+    try {
+      if (del) { await api('DELETE', `/api/boards/${del.dataset.wlDel}`); boards = await api('GET', '/api/boards'); show(); return; }
+      if (e.target.closest('#wl-add')) {
+        const url = $('#wl-url').value.trim();
+        if (!url) { say('Paste the address of the company\'s job board.'); return; }
+        busy(true); say('Reading the board…');
+        const r = await api('POST', '/api/boards', {url, keywords: $('#wl-keys').value, company: $('#wl-name').value});
+        boards = r.boards; show(); say(summary(r.result)); $('#wl-url').value = ''; $('#wl-name').value = '';
+        await refresh();
+      } else if (e.target.closest('#wl-poll')) {
+        busy(true); say('Checking every board…');
+        const r = await api('POST', '/api/boards/poll');
+        boards = r.boards; show();
+        const added = r.results.reduce((n, b) => n + (b.added ? b.added.length : 0), 0), closed = r.results.reduce((n, b) => n + (b.closed ? b.closed.length : 0), 0);
+        say(`${plural(added, 'role')} added, ${closed} taken down.`);
+        await refresh();
+      }
+    } catch (err) { say(err.message || "That didn't work."); }
+    busy(false);
+  };
+  try { boards = await api('GET', '/api/boards'); show(); } catch (err) { say("Couldn't load the watchlist."); }
+}
+$('#btn-watch').addEventListener('click', openWatch);
 
 /* ================= resume fit ================= */
 const fit = {status: null, resumes: []};
@@ -1781,6 +1847,7 @@ document.addEventListener('click', e => {
       case 'followed': if (a) { const d = clone(a); d.events = d.events || []; d.events.push({date: TODAY(), kind:'note', text: a.nextStep ? `Done: ${a.nextStep}` : 'Followed up'}); d.followUp = ''; d.nextStep = ''; persist(id, d); } return;
       case 'snooze': if (a) { const d = clone(a); d.followUp = addDays(TODAY(), 3); if (!d.nextStep) d.nextStep = 'Follow up'; persist(id, d); toast(`Reminder set for ${relDay(d.followUp)}.`, 2200); } return;
       case 'applied': moveStage(id, 'applied'); return;
+      case 'keep': if (a) { const d = clone(a); d.postingClosed = ''; persist(id, d); toast('Kept on your wishlist.', 2200); } return;
       case 'ghosted': moveStage(id, 'ghosted'); return;
     }
   }
@@ -1920,6 +1987,7 @@ async function init(){
     state.extract = !!c.extract; $('#btn-paste').classList.toggle('hidden', !state.extract);
     if (c.ai) document.querySelectorAll('.ai-name').forEach(el => { el.textContent = c.ai; });
     if (c.demo) {
+      $('#btn-watch').classList.add('hidden'); $('#fit-sect').classList.add('hidden');
       const strip = $('#demo-strip');
       strip.innerHTML = `<span><b>Demo.</b> Sample data from invented companies. Edit anything; it resets every ${c.demoResetMinutes || 60} minutes.</span>`
         + (c.repoUrl ? `<a href="${esc(c.repoUrl)}" target="_blank" rel="noopener">Source on GitHub ↗</a>` : '');
