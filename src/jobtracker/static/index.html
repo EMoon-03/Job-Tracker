@@ -458,6 +458,7 @@ tr.row:focus{outline:none}
       </div>
       <div class="dr-tools">
         <a class="btn small hidden" id="f_url_open" target="_blank" rel="noopener">Posting ↗</a>
+        <a class="btn small hidden" id="f_cal" title="Download a calendar file for the next step or apply-by date">Calendar ↓</a>
         <button class="btn ghost small" id="dr-close" type="button" aria-label="Close">Close <kbd>Esc</kbd></button>
       </div>
     </div>
@@ -1267,6 +1268,8 @@ function openDrawer(id, prefill){
     el.value = draft[k] || (k === 'stage' ? 'wishlist' : '');
   }
   $('#dr-delete').classList.toggle('hidden', isNew);
+  const dated = !isNew && !CLOSED.has(draft.stage) && (draft.followUp || (draft.stage === 'wishlist' && draft.deadline));
+  $('#f_cal').classList.toggle('hidden', !dated); if (dated) $('#f_cal').href = `/api/applications/${id}/calendar.ics`;
   $('#dr-delete').classList.remove('armed'); $('#dr-delete').textContent = 'Delete';
   $('#tl-date').value = TODAY(); $('#tl-text').value = '';
   $('#dr-confirm').classList.remove('open');
@@ -1757,7 +1760,9 @@ function openExport(){
       <button class="btn accent" data-x="xlsx" type="button">Download Excel (.xlsx)</button>
       <button class="btn" data-x="csv" type="button">Download CSV</button>
       <button class="btn" data-x="copy" type="button">Copy as CSV</button>
+      <a class="btn" href="/api/calendar.ics">Calendar file (.ics)</a>
     </div>
+    <p>The calendar file holds every open application's next step and apply-by date, as all-day events. Importing it again updates them.</p>
     <div class="btns"><span class="muted" id="x-status" style="margin-right:auto;font-size:13px"></span><button class="btn ghost" data-close type="button">Close</button></div>`);
   box.onclick = async e => {
     if (e.target.closest('[data-close]')) { closeModal(); return; }

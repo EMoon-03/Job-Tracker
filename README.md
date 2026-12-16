@@ -18,6 +18,7 @@ A job application tracker that replaced my Excel sheet. A FastAPI backend stores
 - **Next steps.** Each application can have a "next step" and a date (say, *CodeSignal OA, Thu*), shown on its card and flagged once it's due.
 - **Keyboard-first.** Press `?` in the app for the full list of shortcuts.
 - **Light and dark.** Follows your system setting. The sun/moon button (or `T`) switches it, and switching back to your system's theme makes the app follow the system again.
+- **Calendar files.** **Calendar ↓** on an application downloads its next step (an interview, an assessment due date) or apply-by date as an `.ics` event; **Export → Calendar file** gets all of them. Events are all-day, and importing a newer file updates them in place.
 - **Excel in and out.** Import an `.xlsx`/`.csv` file, or paste cells copied from Excel. Export to `.xlsx` or CSV.
 - **Fill from a job posting (optional).** Paste a posting and Claude or ChatGPT fills in the company, role, location, pay and deadline. See [AI help](#ai-help-optional).
 - **Watchlist.** Follow companies' Greenhouse, Lever and Ashby job boards: new roles matching your keywords land on the wishlist, and a role is flagged when its posting is taken down. See [Watchlist](#watchlist).
