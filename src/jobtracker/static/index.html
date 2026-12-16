@@ -275,6 +275,10 @@ tr.row:focus{outline:none}
 .bd-row .what b{color:var(--ink);font-weight:600}
 .bd-head{display:grid;grid-template-columns:minmax(90px,130px) 36px 1fr minmax(110px,auto);gap:12px;font-size:13px;color:var(--muted);font-weight:600;padding-bottom:6px}
 .bd-head span:nth-child(2){text-align:right}
+.sankey .sk-l{paint-order:stroke;stroke:var(--surface);stroke-width:3px;stroke-linejoin:round}
+.sankey path{opacity:.3;transition:opacity .12s}
+.sankey path:hover{opacity:.6}
+@media (prefers-reduced-motion: reduce){ .sankey path{transition:none} }
 .st-head,.st-row{display:grid;grid-template-columns:110px minmax(160px,1.3fr) minmax(140px,1fr) minmax(130px,.8fr);gap:14px;align-items:center}
 .st-head{font-size:13px;color:var(--muted);font-weight:600;padding-bottom:6px}
 .st-row{padding:10px 0;border-top:1px solid var(--line);font-size:14px}
@@ -744,6 +748,7 @@ async function refresh(){
     const m = new Map(); list.forEach(a => { const {id, ...rest} = a; m.set(id, rest); });
     state.apps = m; state.loaded = true; state.offline = false; state.loadError = false;
     api('GET', '/api/stats/stages').then(t => { state.stageTimes = t; if (state.view === 'stats') renderView(); }).catch(() => {});
+    api('GET', '/api/stats/flow').then(f => { state.flow = f; if (state.view === 'stats') renderView(); }).catch(() => {});
   } catch (e) {
     if (!state.loaded) state.loadError = true; else state.offline = true;
   }
@@ -1161,6 +1166,45 @@ function breakdownHTML(all){
   return `<div class="p-h"><h3>Where replies come from</h3>
       <div class="seg" role="group" aria-label="Break down by">${[['source','Source'],['sector','Sector'],['type','Type'],['resume','Resume']].map(([k, l]) => `<button type="button" data-dim="${k}" aria-pressed="${dim === k}">${l}</button>`).join('')}</div></div>${body}`;
 }
+/* Sankey: every sent application, drawn as a band from "Applied" to where it stands now.
+   The numbers come from /api/stats/flow; this only does the geometry. */
+const FLOW_COLOR = {applied:'var(--s-applied)', assessment:'var(--s-assessment)', interview:'var(--s-interview)', offer:'var(--s-offer)',
+  rejected:'var(--s-rejected)', ghosted:'var(--s-ghosted)', withdrawn:'var(--s-withdrawn)', no_reply:'var(--noreply)', in_progress:'var(--reply)'};
+function sankeySVG(flow){
+  if (!flow || !flow.sent) return `<div class="p-empty">Once you've sent applications, this shows how far each one got.</div>`;
+  // On a phone the drawing is narrower, so its text stays readable when the SVG is scaled to the screen.
+  const narrow = window.innerWidth < 640;
+  const W = narrow ? 440 : 860, NW = 12, GAP = 14, L = 2, R = narrow ? 112 : 168, T = 10, B = 10;
+  const cols = [0, 1, 2, 3].map(c => flow.nodes.filter(n => n.column === c));
+  const H = Math.max(narrow ? 300 : 240, 34 * Math.max(...cols.map(c => c.length)) + 120);
+  // One scale for the whole chart, set by the column that needs the most room.
+  const scale = Math.min(...cols.filter(c => c.length).map(c => (H - T - B - GAP * (c.length - 1)) / c.reduce((sum, n) => sum + n.value, 0)));
+  const xOf = c => L + c * (W - L - R - NW) / 3;
+  const nodes = new Map();
+  cols.forEach((col, c) => {
+    const tall = col.reduce((sum, n) => sum + n.value * scale, 0) + GAP * (col.length - 1);
+    let y = T + (H - T - B - tall) / 2;
+    col.forEach(n => { nodes.set(n.id, Object.assign({}, n, {x: xOf(c), y, h: n.value * scale, out: 0, inn: 0})); y += n.value * scale + GAP; });
+  });
+  const share = v => pct(v, flow.sent);
+  const bands = flow.links.map(l => {
+    const a = nodes.get(l.source), b = nodes.get(l.target), t = l.value * scale;
+    const y0 = a.y + a.out, y1 = b.y + b.inn, x0 = a.x + NW, x1 = b.x, mx = (x0 + x1) / 2;
+    a.out += t; b.inn += t;
+    return `<path d="M${x0},${y0}C${mx},${y0} ${mx},${y1} ${x1},${y1}L${x1},${y1 + t}C${mx},${y1 + t} ${mx},${y0 + t} ${x0},${y0 + t}Z" fill="${FLOW_COLOR[l.target]}"
+      data-tip="${esc(a.label)} → ${esc(b.label)}: ${plural(l.value, 'application')}\n${share(l.value)}% of everything sent"></path>`;
+  }).join('');
+  const boxes = [...nodes.values()].map(n => `<rect x="${n.x}" y="${n.y}" width="${NW}" height="${Math.max(1.5, n.h)}" rx="2" fill="${FLOW_COLOR[n.id]}"
+      data-tip="${esc(n.label)}: ${plural(n.value, 'application')}\n${share(n.value)}% of everything sent"></rect>
+    <text class="sk-l" x="${n.x + NW + 7}" y="${n.y + n.h / 2}" dominant-baseline="central"><tspan class="v">${n.value}</tspan> ${esc(n.label)}${n.column === 3 && !narrow ? ` · ${share(n.value)}%` : ''}</text>`).join('');
+  const ends = flow.nodes.filter(n => n.column === 3).map(n => `${n.value} ${n.label.toLowerCase()}`).join(', ');
+  return `<svg class="sankey" viewBox="0 0 ${W} ${H}" role="img" aria-label="Of ${plural(flow.sent, 'application')} sent: ${esc(ends)}.">${bands}${boxes}</svg>`;
+}
+let sankeyNarrow = window.innerWidth < 640;
+window.addEventListener('resize', () => {
+  const now = window.innerWidth < 640;
+  if (now !== sankeyNarrow) { sankeyNarrow = now; if (state.view === 'stats') renderView(); }
+});
 function stageTimesHTML(){
   const rows = state.stageTimes || [];
   if (!rows.some(r => r.finished || r.waiting)) return `<div class="p-empty">Once applications move between stages, the time each step takes shows up here.</div>`;
@@ -1198,6 +1242,10 @@ function statsHTML(){
     <div class="panel span-5 chart">
       <div class="p-h"><h3>Time to hear back</h3><span class="note">${median === null ? 'No dated replies yet' : `Median <b style="color:var(--ink)">${plural(median, 'day')}</b> across ${plural(waits.length, 'reply')}`}</span></div>
       ${waits.length ? waitSVG(waits) : `<div class="p-empty">Once an application moves to Assessment, Interviewing, Offer or Rejected, the days since you applied show up here.</div>`}
+    </div>
+    <div class="panel chart">
+      <div class="p-h"><h3>Where applications went</h3><span class="note">Every application you sent, from applying to where it stands now. Band width is the number of applications.</span></div>
+      ${sankeySVG(state.flow)}
     </div>
     <div class="panel span-7 chart">
       <div class="p-h"><h3>Sent per week</h3><span class="note">Last 12 weeks · ${wk.total} sent</span></div>

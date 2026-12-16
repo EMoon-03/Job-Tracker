@@ -48,3 +48,45 @@ def test_spans_and_stage_times(client):
 
 def test_stage_times_with_no_applications(client):
     assert [(s["finished"], s["waiting"], s["next"]) for s in client.get("/api/stats/stages").json()] == [(0, 0, {})] * 3
+
+
+def app(stage_now, *stages, applied=None):
+    return {"stage": stage_now, "appliedDate": applied, "events": [stage(f"2026-11-{i + 1:02d}", s) for i, s in enumerate(stages)]}
+
+
+def test_each_application_gets_one_path_through_the_stages():
+    from jobtracker import stats
+    assert stats.path(app("wishlist", "wishlist")) == []                                   # never sent
+    assert stats.path(app("withdrawn", "wishlist", "withdrawn")) == []                     # dropped before applying
+    assert stats.path(app("applied", "applied")) == ["applied", "no_reply"]
+    assert stats.path(app("applied", applied="2026-11-01")) == ["applied", "no_reply"]     # a date but no timeline
+    assert stats.path(app("assessment", "applied", "assessment")) == ["applied", "assessment", "in_progress"]
+    assert stats.path(app("interview", "applied", "interview")) == ["applied", "interview", "in_progress"]   # skipped a stage
+    assert stats.path(app("rejected", "applied", "rejected")) == ["applied", "rejected"]
+    assert stats.path(app("rejected", "applied", "assessment", "interview", "rejected")) == ["applied", "assessment", "interview", "rejected"]
+    assert stats.path(app("ghosted", "applied", "ghosted")) == ["applied", "ghosted"]
+    assert stats.path(app("withdrawn", "applied", "interview", "withdrawn")) == ["applied", "interview", "withdrawn"]
+    assert stats.path(app("offer", "applied", "assessment", "interview", "offer")) == ["applied", "assessment", "interview", "offer"]
+    assert stats.path(app("rejected", "rejected")) == ["applied", "rejected"]              # rejected with no "applied" entry
+    assert stats.path(app("interview", "interview", "applied", "assessment")) == ["applied", "assessment", "interview", "in_progress"]  # out of order
+
+
+def test_flow_counts_add_up(client):
+    make(client, company="A", stage="applied", events=[stage(ago(9), "applied")])
+    make(client, company="B", stage="rejected", events=[stage(ago(9), "applied"), stage(ago(5), "rejected")])
+    make(client, company="C", stage="rejected", events=[stage(ago(9), "applied"), stage(ago(7), "assessment"), stage(ago(2), "rejected")])
+    make(client, company="D", stage="interview", events=[stage(ago(9), "applied"), stage(ago(7), "assessment"), stage(ago(2), "interview")])
+    make(client, company="E", stage="offer", events=[stage(ago(9), "applied"), stage(ago(5), "interview"), stage(ago(1), "offer")])
+    make(client, company="F", stage="wishlist", appliedDate=None, events=[])
+    flow = client.get("/api/stats/flow").json()
+    assert flow["sent"] == 5
+    assert {n["id"]: (n["column"], n["value"]) for n in flow["nodes"]} == {
+        "applied": (0, 5), "assessment": (1, 2), "interview": (2, 2), "offer": (3, 1),
+        "in_progress": (3, 1), "no_reply": (3, 1), "rejected": (3, 2)}
+    links = {(link["source"], link["target"]): link["value"] for link in flow["links"]}
+    assert links == {("applied", "assessment"): 2, ("applied", "interview"): 1, ("applied", "no_reply"): 1, ("applied", "rejected"): 1,
+                     ("assessment", "interview"): 1, ("assessment", "rejected"): 1, ("interview", "offer"): 1, ("interview", "in_progress"): 1}
+    # Everything that leaves "applied" equals what was sent, and every application ends on exactly one outcome.
+    assert sum(v for (a, _), v in links.items() if a == "applied") == flow["sent"]
+    assert sum(n["value"] for n in flow["nodes"] if n["column"] == 3) == flow["sent"]
+    assert client.get("/api/stats/flow").json()["links"][0] == {"source": "applied", "target": "assessment", "value": 2}

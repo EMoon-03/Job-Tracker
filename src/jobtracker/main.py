@@ -226,6 +226,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     def stage_times(c=Depends(conn)):
         return stats.stage_times(c)
 
+    @app.get("/api/stats/flow")
+    def stage_flow(c=Depends(conn)):
+        return stats.flow(db.list_applications(c))
+
     # ---- job-board watch (public Greenhouse, Lever and Ashby boards) ----
     @app.get("/api/boards")
     def list_boards(c=Depends(conn)):

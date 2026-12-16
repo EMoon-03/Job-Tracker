@@ -44,3 +44,59 @@ def stage_times(conn: psycopg.Connection) -> list[dict]:
             "waitingMedianDays": round(float(w["median"]), 1) if w else None,
         })
     return out
+
+
+# ---------------------------------------------------------------- flow (the Sankey diagram)
+
+PIPELINE = ("applied", "assessment", "interview", "offer")
+ENDS = ("rejected", "ghosted", "withdrawn")
+SENT = {"applied", "assessment", "interview", "offer", "rejected", "ghosted"}
+# Where each node sits, left to right. Everything an application can end on shares the last column.
+COLUMN = {"applied": 0, "assessment": 1, "interview": 2,
+          "offer": 3, "in_progress": 3, "no_reply": 3, "ghosted": 3, "rejected": 3, "withdrawn": 3}
+LABEL = {"applied": "Applied", "assessment": "Assessment", "interview": "Interviewing", "offer": "Offer",
+         "in_progress": "In progress", "no_reply": "No reply yet", "ghosted": "Ghosted",
+         "rejected": "Rejected", "withdrawn": "Withdrawn"}
+
+
+def path(app: dict) -> list[str]:
+    """The nodes one application passed through, in order, or [] if it was never sent.
+
+    It always starts at "applied" and ends on an outcome: an offer, a closed stage, or a
+    waiting node ("no_reply" while nothing has come back, "in_progress" once something has).
+    Stages are ordered by how far along they are, not by date, so a timeline entered out of
+    order still reads left to right.
+    """
+    reached = {e["stage"] for e in app.get("events", []) if e.get("kind") == "stage" and e.get("stage")}
+    reached.add(app["stage"])
+    if not (app.get("appliedDate") or reached & SENT):
+        return []
+    steps = ["applied"] + [s for s in PIPELINE[1:] if s in reached]
+    if app["stage"] in ENDS:
+        return [*steps, app["stage"]]
+    if steps[-1] == "offer":
+        return steps
+    return [*steps, "no_reply" if steps == ["applied"] else "in_progress"]
+
+
+def flow(apps: list[dict]) -> dict:
+    """Nodes and links for a Sankey diagram of every sent application."""
+    links: dict[tuple[str, str], int] = {}
+    through: dict[str, int] = {}
+    sent = 0
+    for app in apps:
+        steps = path(app)
+        if not steps:
+            continue
+        sent += 1
+        for node in steps:
+            through[node] = through.get(node, 0) + 1
+        for a, b in zip(steps, steps[1:], strict=False):
+            links[(a, b)] = links.get((a, b), 0) + 1
+    order = list(COLUMN)
+    return {
+        "sent": sent,
+        "nodes": [{"id": n, "label": LABEL[n], "column": COLUMN[n], "value": through[n]} for n in order if n in through],
+        "links": [{"source": a, "target": b, "value": v}
+                  for (a, b), v in sorted(links.items(), key=lambda kv: (order.index(kv[0][0]), order.index(kv[0][1])))],
+    }
