@@ -1,12 +1,14 @@
 # Job Tracker
 
+[![CI](https://github.com/EMoon-03/job-tracker/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/EMoon-03/job-tracker/actions/workflows/ci.yml)
+
 A job application tracker that replaced my Excel sheet. A FastAPI backend stores everything in PostgreSQL, a keyboard-first kanban UI sits on top, and an optional Gmail sync picks up confirmations, assessment invites, interview requests and rejections from my inbox.
 
 **[Live demo](https://job-tracker-demo.onrender.com)** runs on sample data from invented companies and resets every hour. It's on a free server, so the first visit can take up to a minute to wake it.
 
 ![Overview: scoreboard, stage spectrum, Gmail suggestions and the needs-attention queue](docs/screenshots/overview.png)
 
-**Stack:** Python 3.11+, FastAPI, PostgreSQL (psycopg 3, plain SQL migrations), vanilla JS/HTML/CSS, IMAP for Gmail, optional Claude or OpenAI API. Tests run with pytest against a real Postgres database.
+**Stack:** Python 3.11+, FastAPI, PostgreSQL (psycopg 3, plain SQL migrations), vanilla JS/HTML/CSS, IMAP for Gmail, optional Claude or OpenAI API. Tests run with pytest against a real Postgres database, on every push, in GitHub Actions. There's a Docker Compose setup too.
 
 ## Features
 
@@ -35,7 +37,7 @@ A job application tracker that replaced my Excel sheet. A FastAPI backend stores
 
 ## Setup
 
-The app runs on Linux and Windows. Pick your system below; after setup, everything works the same way on both.
+The app runs on Linux and Windows. Pick your system below; after setup, everything works the same way on both. If you'd rather not install Python and PostgreSQL, use [Docker](#docker-any-system) instead.
 
 ### Linux
 
@@ -110,6 +112,46 @@ Open http://localhost:8765, or type "Job Tracker" in the Start menu. `jobtracker
 - adds a Start-menu shortcut.
 
 It runs without a window. If it doesn't come up, its log is at `%LOCALAPPDATA%\jobtracker\jobtracker.log`. To see it in Task Manager or under **Settings → Apps → Startup**, look for `jobtracker-bg`.
+
+### Docker (any system)
+
+With [Docker](https://docs.docker.com/get-started/get-docker/) installed (Compose 2.24 or newer), one command builds the app and starts it next to its own PostgreSQL 18:
+
+```sh
+docker compose up --build -d
+```
+
+Open http://localhost:8765. The first build takes a few minutes; later starts take seconds. Both containers come back by themselves after a reboot, as long as Docker itself starts.
+
+| To... | Run |
+|---|---|
+| Stop it (data is kept) | `docker compose down` |
+| Update to a new version | `git pull`, then `docker compose up --build -d` |
+| See the app's log | `docker compose logs -f app` |
+| Sync Gmail from a terminal | `docker compose exec app jobtracker sync-gmail` |
+| Back up the database | `docker compose exec -T db pg_dump -U jobtracker --no-owner jobtracker > backup.sql` |
+| Delete everything, data included | `docker compose down --volumes` |
+
+Things that differ from a normal install:
+
+- **It has its own database.** Your applications live in a Docker volume named `job-tracker_pgdata`, separate from any PostgreSQL installed on your computer. See below for copying a local tracker into it.
+- **Settings** come from an optional `.env` file in the project folder: the same Gmail, AI and `JOBTRACKER_PASSWORD` lines described below. `DATABASE_URL`, `JOBTRACKER_HOST` and `JOBTRACKER_PORT` in that file are ignored. After editing it, run `docker compose up -d --force-recreate app`.
+- **Port already taken?** A tracker installed the normal way already uses 8765. Pick another port for the Docker one: `JOBTRACKER_DOCKER_PORT=8766 docker compose up -d`.
+- **Only this computer can open it.** The port is published on `127.0.0.1`, and the database isn't published at all.
+- `jobtracker install`, `restart`, `uninstall` and `backup` are for the normal install. Use the commands in the table above.
+
+To copy a tracker from a normal install into the Docker one (this replaces whatever the Docker tracker holds):
+
+```sh
+jobtracker backup -o tracker.sql          # the normal install's data
+docker compose stop app
+docker compose exec -T db dropdb -U jobtracker --force jobtracker
+docker compose exec -T db createdb -U jobtracker jobtracker
+docker compose exec -T db psql -U jobtracker -q jobtracker < tracker.sql
+docker compose start app
+```
+
+The database is emptied first because the app creates its tables on first start, and a backup can't be loaded on top of them. Your local PostgreSQL must not be newer than the one in Docker (18).
 
 ### Day to day (both systems)
 
@@ -252,5 +294,20 @@ schema_migrations       which files in src/jobtracker/migrations have run
 ```
 
 `stage` is constrained to `wishlist, applied, assessment, interview, offer, rejected, withdrawn, ghosted`. `updated_at` is maintained by a trigger. To change the schema, add the next numbered file (say `004_something.sql`) to `src/jobtracker/migrations/` and run `jobtracker migrate`.
+
+## Development
+
+```sh
+uv sync                      # the app and the dev tools (pytest, ruff) into .venv
+createdb jobtracker_test     # once
+uv run pytest
+uv run ruff check .
+```
+
+The tests need a running PostgreSQL. They use `postgresql:///jobtracker_test` unless `TEST_DATABASE_URL` says otherwise, and they erase everything in that database on each run, so never point it at your real tracker.
+
+[GitHub Actions](.github/workflows/ci.yml) runs the same two commands on every pull request and every push to `main`: ruff once, and the tests on Python 3.11 to 3.14 against PostgreSQL 18, plus one run against PostgreSQL 16. A third job builds the Docker image, starts it with `docker compose`, and checks that the app answers and can save an application.
+
+Ruff checks for real mistakes only (syntax errors, undefined names, unused imports, likely bugs). Formatting and import order are not enforced.
 
 ## Interactive docs are at `http://localhost:8765/docs`.
