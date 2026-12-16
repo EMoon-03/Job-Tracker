@@ -1,4 +1,5 @@
 import os
+import sys
 
 import psycopg
 import pytest
@@ -39,6 +40,8 @@ def test_local_env_wins_over_config_dir(home, monkeypatch):
     assert get_settings().port == 9100
 
 
+# On Windows, install() would take the Windows path and edit the real sign-in registry key.
+@pytest.mark.skipif(sys.platform == "win32", reason="covers the Linux installer (systemd unit, .desktop launcher)")
 def test_install_writes_service_launcher_and_settings(home, monkeypatch):
     monkeypatch.setattr(install, "_exe", lambda: "/home/me/.local/bin/jobtracker")
     (home / "work" / ".env").write_text("GMAIL_ADDRESS=a@b.c\n")
