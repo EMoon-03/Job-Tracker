@@ -14,7 +14,7 @@ A job application tracker that replaced my Excel sheet. A FastAPI backend stores
 
 - **Board.** Applications move through Wishlist → Applied → Assessment → Interviewing → Offer → Closed (rejected / withdrawn / ghosted). Drag a card to change its stage, and the move is logged on its timeline with the date.
 - **Needs attention.** Shows overdue follow-ups, wishlist deadlines in the next 7 days, and applications that have gone quiet: 21 days with no reply after applying, or 10 days with no update after an assessment or interview.
-- **List and Stats.** The list can be sorted and searched. Stats covers reply and interview rates, applications sent per week, and breakdowns by sector, source and job type.
+- **List and Stats.** The list can be sorted and searched. Stats covers reply and interview rates, applications sent per week, and breakdowns by sector, source and job type. It also shows how long each stage usually lasts and what tends to come next, and compares reply rates between resume versions.
 - **Next steps.** Each application can have a "next step" and a date (say, *CodeSignal OA, Thu*), shown on its card and flagged once it's due.
 - **Keyboard-first.** Press `?` in the app for the full list of shortcuts.
 - **Light and dark.** Follows your system setting. The sun/moon button (or `T`) switches it, and switching back to your system's theme makes the app follow the system again.
@@ -342,6 +342,11 @@ If the app doesn't come up after `jobtracker install`, check its log: `journalct
 applications            one row per application (company, role, stage, dates, source, contact, notes, ...)
 application_events      timeline: stage changes and notes, FK → applications ON DELETE CASCADE
 application_overview    view: applications + last_activity, sent, heard_back, interviewed, days_to_response
+application_stage_spans view: one row per visit to a stage (entered_on, left_on, days, next_stage)
+resumes                 the text of each resume version, for Resume fit
+embeddings              vectors for postings and resumes (created on first use; needs pgvector)
+watched_boards          companies whose job boards are followed, with their keywords
+board_postings          every posting seen on those boards (first/last seen, closed, linked application)
 gmail_messages          every email the sync has handled, and what it did with it
 gmail_suggestions       stage changes waiting for Accept / Dismiss
 schema_migrations       which files in src/jobtracker/migrations have run

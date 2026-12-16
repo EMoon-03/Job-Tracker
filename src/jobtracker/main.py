@@ -14,7 +14,7 @@ from fastapi import Depends, FastAPI, HTTPException, Request, Response
 from fastapi.responses import JSONResponse, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
 
-from . import boards, db, demo, extract, gmail_sync, match
+from . import boards, db, demo, extract, gmail_sync, match, stats
 from .config import Settings, get_settings
 from .models import ApplicationIn, BoardIn, BulkItem, ExtractIn, GmailSyncIn, ResumeIn
 
@@ -200,6 +200,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         except Exception as e:  # the model couldn't be downloaded, the API refused, ...
             log.exception("resume match failed")
             raise HTTPException(502, f"The embedding model failed: {type(e).__name__}: {e}") from e
+
+    @app.get("/api/stats/stages")
+    def stage_times(c=Depends(conn)):
+        return stats.stage_times(c)
 
     # ---- job-board watch (public Greenhouse, Lever and Ashby boards) ----
     @app.get("/api/boards")
