@@ -147,7 +147,7 @@ def _app(sample: tuple, today: dt.date) -> tuple[uuid.UUID, ApplicationIn]:
         contact=extra.get("contact", ""), notes=extra.get("notes", ""),
         url=f"https://careers.example.com/{company.lower().replace(' ', '-').replace('&', 'and').replace('.', '')}",
         events=events,
-        createdAt=int(dt.datetime.combine(day(path[0][1]), dt.time(12), dt.timezone.utc).timestamp() * 1000),
+        createdAt=int(dt.datetime.combine(day(path[0][1]), dt.time(12), dt.UTC).timestamp() * 1000),
     )
     # Stable ids so links to a card keep working across resets.
     return uuid.uuid5(uuid.NAMESPACE_URL, f"jobtracker-demo/{company}/{role}"), data

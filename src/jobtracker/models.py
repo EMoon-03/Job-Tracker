@@ -31,7 +31,7 @@ class Event(BaseModel):
     _blank_stage = field_validator("stage", mode="before")(_blank_to_none)
 
     @model_validator(mode="after")
-    def stage_events_need_a_stage(self) -> "Event":
+    def stage_events_need_a_stage(self) -> Event:
         if self.kind == "stage" and self.stage is None:
             raise ValueError("a stage event must name the stage")
         return self

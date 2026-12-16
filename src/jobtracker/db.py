@@ -133,7 +133,7 @@ def upsert_application(conn: psycopg.Connection, app_id: UUID, data: Application
     """Insert or fully replace one application and its timeline. Call inside a transaction."""
     vals = _values(data)
     cols = list(vals)
-    created = (dt.datetime.fromtimestamp(data.createdAt / 1000, tz=dt.timezone.utc)
+    created = (dt.datetime.fromtimestamp(data.createdAt / 1000, tz=dt.UTC)
                if data.createdAt else None)
     conn.execute(
         f"""INSERT INTO applications (id, {", ".join(cols)}, created_at)

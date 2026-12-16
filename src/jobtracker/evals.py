@@ -22,8 +22,9 @@ import random
 import re
 import statistics
 import time
+from collections.abc import Callable
 from pathlib import Path
-from typing import TYPE_CHECKING, Callable
+from typing import TYPE_CHECKING
 
 from . import extract
 
@@ -196,7 +197,7 @@ def prompt_id() -> str:
     return hashlib.sha256(extract.PROMPT.encode()).hexdigest()[:8]
 
 
-def run(cases: list[Case], settings: "Settings", providers: list[str],
+def run(cases: list[Case], settings: Settings, providers: list[str],
         progress: Callable[[str], None] | None = None) -> dict:
     """Run every case through each provider. A failed call marks all of its fields "failed": none count as correct,
     not even the ones the posting leaves blank."""
@@ -270,12 +271,12 @@ def summarize(result: dict) -> dict:
     for i, a in enumerate(names):
         for b in names[i + 1:]:
             rows, a_only, b_only = [], 0, 0
-            for ca, cb in zip(result["providers"][a]["cases"], result["providers"][b]["cases"]):
+            for ca, cb in zip(result["providers"][a]["cases"], result["providers"][b]["cases"], strict=True):
                 right_a = [ca["outcomes"][f] == "correct" for f in ca["outcomes"]]
                 right_b = [cb["outcomes"][f] == "correct" for f in ca["outcomes"]]
                 rows.append((sum(right_a), sum(right_b), len(right_a)))
-                a_only += sum(x and not y for x, y in zip(right_a, right_b))
-                b_only += sum(y and not x for x, y in zip(right_a, right_b))
+                a_only += sum(x and not y for x, y in zip(right_a, right_b, strict=True))
+                b_only += sum(y and not x for x, y in zip(right_a, right_b, strict=True))
             out["pairs"].append({"a": a, "b": b, "gap": _gap(rows), "interval": _interval(rows, _gap),
                                  "a_only": a_only, "b_only": b_only})
     return out

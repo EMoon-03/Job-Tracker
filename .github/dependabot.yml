@@ -1,0 +1,42 @@
+# Once a month, Dependabot opens at most one pull request per group below with newer versions.
+# CI runs on each one, so a green check means the update is safe to merge.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      actions:
+        patterns: ["*"]
+
+  - package-ecosystem: uv
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      python:
+        patterns: ["*"]
+
+  # The Python base image and the uv binary in the Dockerfile.
+  - package-ecosystem: docker
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      docker:
+        patterns: ["*"]
+    ignore:
+      # A new Python minor version is a deliberate choice, not a routine bump.
+      - dependency-name: python
+        update-types: ["version-update:semver-minor", "version-update:semver-major"]
+
+  # The PostgreSQL image in compose.yaml.
+  - package-ecosystem: docker-compose
+    directory: /
+    schedule:
+      interval: monthly
+    ignore:
+      # A new PostgreSQL major version can't read the old data folder without an upgrade step.
+      - dependency-name: postgres
+        update-types: ["version-update:semver-major"]
