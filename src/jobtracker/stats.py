@@ -79,24 +79,45 @@ def path(app: dict) -> list[str]:
     return [*steps, "no_reply" if steps == ["applied"] else "in_progress"]
 
 
-def flow(apps: list[dict]) -> dict:
-    """Nodes and links for a Sankey diagram of every sent application."""
+# One row per distinct history, not per application: the current stage, whether it has an applied
+# date, and the set of stages its timeline mentions. However many applications there are, this
+# comes back as a handful of rows, so nothing application-sized is held in memory to draw the chart.
+FLOW_SQL = """
+SELECT a.stage, a.applied_on IS NOT NULL AS dated, COALESCE(e.reached, '{}') AS reached, count(*) AS n
+FROM applications a
+LEFT JOIN LATERAL (
+    SELECT array_agg(DISTINCT ev.stage ORDER BY ev.stage) AS reached
+    FROM application_events ev
+    WHERE ev.application_id = a.id AND ev.kind = 'stage'
+) e ON true
+GROUP BY 1, 2, 3
+"""
+
+
+def tally(paths: dict[tuple[str, ...], int]) -> dict:
+    """Nodes and links for a Sankey diagram, from how many applications took each path."""
     links: dict[tuple[str, str], int] = {}
     through: dict[str, int] = {}
-    sent = 0
-    for app in apps:
-        steps = path(app)
-        if not steps:
-            continue
-        sent += 1
+    for steps, n in paths.items():
         for node in steps:
-            through[node] = through.get(node, 0) + 1
+            through[node] = through.get(node, 0) + n
         for a, b in zip(steps, steps[1:], strict=False):
-            links[(a, b)] = links.get((a, b), 0) + 1
+            links[(a, b)] = links.get((a, b), 0) + n
     order = list(COLUMN)
     return {
-        "sent": sent,
+        "sent": sum(paths.values()),
         "nodes": [{"id": n, "label": LABEL[n], "column": COLUMN[n], "value": through[n]} for n in order if n in through],
         "links": [{"source": a, "target": b, "value": v}
                   for (a, b), v in sorted(links.items(), key=lambda kv: (order.index(kv[0][0]), order.index(kv[0][1])))],
     }
+
+
+def flow(conn: psycopg.Connection) -> dict:
+    """Where every sent application went, worked out fresh on each call. Nothing is stored."""
+    paths: dict[tuple[str, ...], int] = {}
+    for row in conn.execute(FLOW_SQL):
+        steps = tuple(path({"stage": row["stage"], "appliedDate": row["dated"],
+                            "events": [{"kind": "stage", "stage": s} for s in row["reached"]]}))
+        if steps:
+            paths[steps] = paths.get(steps, 0) + row["n"]
+    return tally(paths)

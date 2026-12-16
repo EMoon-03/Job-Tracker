@@ -90,3 +90,19 @@ def test_flow_counts_add_up(client):
     assert sum(v for (a, _), v in links.items() if a == "applied") == flow["sent"]
     assert sum(n["value"] for n in flow["nodes"] if n["column"] == 3) == flow["sent"]
     assert client.get("/api/stats/flow").json()["links"][0] == {"source": "applied", "target": "assessment", "value": 2}
+
+
+def test_flow_is_only_sent_again_when_it_changed(client):
+    for company in ("A", "B", "C"):  # three applications with the same history are one row to the database
+        make(client, company=company, stage="applied", events=[stage(ago(4), "applied")])
+    first = client.get("/api/stats/flow")
+    tag = first.headers["etag"]
+    assert first.json()["links"] == [{"source": "applied", "target": "no_reply", "value": 3}]
+
+    same = client.get("/api/stats/flow", headers={"If-None-Match": tag})
+    assert (same.status_code, same.content, same.headers["etag"]) == (304, b"", tag)
+
+    make(client, company="D", stage="rejected", events=[stage(ago(4), "applied"), stage(ago(1), "rejected")])
+    changed = client.get("/api/stats/flow", headers={"If-None-Match": tag})
+    assert changed.status_code == 200 and changed.headers["etag"] != tag
+    assert changed.json()["sent"] == 4
