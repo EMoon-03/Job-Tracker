@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import base64
+import datetime as dt
 import logging
 import secrets
 from contextlib import asynccontextmanager, suppress
@@ -14,7 +15,7 @@ from fastapi import Depends, FastAPI, HTTPException, Request, Response
 from fastapi.responses import JSONResponse, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
 
-from . import boards, db, demo, extract, gmail_sync, match, stats
+from . import boards, db, demo, extract, gmail_sync, ics, match, stats
 from .config import Settings, get_settings
 from .models import ApplicationIn, BoardIn, BulkItem, ExtractIn, GmailSyncIn, ResumeIn
 
@@ -200,6 +201,26 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         except Exception as e:  # the model couldn't be downloaded, the API refused, ...
             log.exception("resume match failed")
             raise HTTPException(502, f"The embedding model failed: {type(e).__name__}: {e}") from e
+
+    # ---- calendar files ----
+    def _ics(text: str, name: str) -> Response:
+        return Response(text, media_type="text/calendar; charset=utf-8",
+                        headers={"Content-Disposition": f'attachment; filename="{name}"'})
+
+    @app.get("/api/calendar.ics")
+    def calendar_file(c=Depends(conn)):
+        """Every open application's next step and apply-by date, from 30 days ago onward."""
+        since = dt.date.today() - dt.timedelta(days=30)
+        return _ics(ics.calendar(db.list_applications(c), since=since), "job-tracker.ics")
+
+    @app.get("/api/applications/{app_id}/calendar.ics")
+    def application_calendar_file(app_id: UUID, c=Depends(conn)):
+        app_ = db.get_application(c, app_id)
+        if not app_:
+            raise HTTPException(404, "Application not found")
+        if not ics.events_for(app_):
+            raise HTTPException(404, "This application has no dated next step or deadline to export.")
+        return _ics(ics.calendar([app_]), "job-tracker-event.ics")
 
     @app.get("/api/stats/stages")
     def stage_times(c=Depends(conn)):

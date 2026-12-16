@@ -18,6 +18,15 @@ updates:
       python:
         patterns: ["*"]
 
+  # The browser extension's build tools.
+  - package-ecosystem: npm
+    directory: /extension
+    schedule:
+      interval: monthly
+    groups:
+      extension:
+        patterns: ["*"]
+
   # The Python base image and the uv binary in the Dockerfile.
   - package-ecosystem: docker
     directory: /

@@ -13,6 +13,7 @@ __pycache__
 docs
 tests
 evals
+extension
 sql
 # `jobtracker backup` dumps; the migrations under src/ are not matched by this
 jobtracker-*.sql
