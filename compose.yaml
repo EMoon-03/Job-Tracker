@@ -4,7 +4,8 @@ name: job-tracker
 
 services:
   db:
-    image: postgres:18
+    # PostgreSQL 18 with the pgvector extension, which the resume match uses.
+    image: pgvector/pgvector:pg18
     environment:
       POSTGRES_USER: jobtracker
       POSTGRES_PASSWORD: jobtracker
@@ -41,6 +42,9 @@ services:
     read_only: true
     tmpfs:
       - /tmp
+    volumes:
+      # The resume match downloads its embedding model once (about 70 MB) and keeps it here.
+      - models:/cache
     cap_drop:
       - ALL
     security_opt:
@@ -53,3 +57,4 @@ services:
 
 volumes:
   pgdata:
+  models:

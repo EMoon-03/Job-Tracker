@@ -20,6 +20,7 @@ A job application tracker that replaced my Excel sheet. A FastAPI backend stores
 - **Light and dark.** Follows your system setting. The sun/moon button (or `T`) switches it, and switching back to your system's theme makes the app follow the system again.
 - **Excel in and out.** Import an `.xlsx`/`.csv` file, or paste cells copied from Excel. Export to `.xlsx` or CSV.
 - **Fill from a job posting (optional).** Paste a posting and Claude or ChatGPT fills in the company, role, location, pay and deadline. See [AI help](#ai-help-optional).
+- **Resume fit (optional).** Compare a posting with one of your resumes: a similarity score, the skills the posting asks for that the resume lacks, and the most similar roles you already track. Vectors are stored and searched in PostgreSQL with pgvector. See [Resume fit](#resume-fit-optional).
 - **Gmail sync.** Finds application confirmations, assessment invites, interview requests and rejections in your inbox. New applications are added automatically, and stage changes wait for you to accept them.
 - **Plain SQL underneath.** Two tables and a reporting view. Query them from `psql` (see `sql/queries.sql`).
 
@@ -240,6 +241,36 @@ Add the key to your settings file and run `jobtracker restart`. A **Fill from po
 
 `jobtracker eval-extract` scores "Fill from posting" field by field against postings you labeled by hand, and compares Claude with ChatGPT on the same set. It reports accuracy with a confidence interval, how often the model invents a value the posting doesn't state, and every miss. See [evals/README.md](evals/README.md).
 
+## Resume fit (optional)
+
+Open an application, paste the job description into **Posting text**, save, and press **Check fit**. You get:
+
+- **A similarity score** between that posting and one of your resumes, and where it ranks among your other postings.
+- **Skills the posting asks for that the resume doesn't mention**, and the ones they share.
+- **The most similar roles you already track**, so you can reuse what worked.
+
+"Fill from posting" keeps the text you pasted, so postings added that way are ready to compare. Resumes are saved as text under **Resumes…**; name each one the way you write it in "Resume version" and it is picked automatically.
+
+It needs two things, and the tracker runs as before without them:
+
+1. **pgvector**, a PostgreSQL extension that stores the vectors and finds the nearest ones. Arch/CachyOS: `sudo pacman -S pgvector`. Debian/Ubuntu: `sudo apt install postgresql-18-pgvector` (match your PostgreSQL version). Windows: build it once, following the [pgvector README](https://github.com/pgvector/pgvector#windows). Docker: already included. The app enables it on first use; if your database user isn't allowed to, the Resume fit section shows the one command to run.
+2. **An embedding model**, either one:
+
+   | | Local (default) | OpenAI |
+   |---|---|---|
+   | Install | `uv tool install '.[match]' --force` | `uv tool install '.[openai]' --force` |
+   | Setting | none | `OPENAI_API_KEY=...` |
+   | Model | `BAAI/bge-small-en-v1.5`, about 70 MB, downloaded on first use | `text-embedding-3-small` |
+   | Your text | stays on your computer | is sent to OpenAI |
+
+   With both installed, the local one is used; add `JOBTRACKER_EMBED=openai` to switch. Vectors from different models are kept apart, so switching just means the next check recomputes them.
+
+What the numbers mean:
+
+- The score is the cosine similarity of the two texts' vectors, out of 100. It says how alike the wording and topics are. It is not a prediction of getting an interview, and scores from the two models are not comparable with each other.
+- Skills come from a fixed list of software and data terms in [skills.py](src/jobtracker/skills.py), matched by spelling. A resume that says "container orchestration" will still be told it is missing "Kubernetes".
+- Postings without text are left out of the ranking and the similar roles.
+
 ## Live demo (Render + Neon, free)
 
 The public demo runs with `JOBTRACKER_DEMO=1`:
@@ -313,10 +344,10 @@ The tests need a running PostgreSQL. They use `postgresql:///jobtracker_test` un
 [GitHub Actions](.github/workflows/ci.yml) runs these on every pull request and every push to `main`:
 
 - **lint:** ruff, once.
-- **test:** pytest with coverage on Python 3.11 to 3.14 against PostgreSQL 18, plus one run against PostgreSQL 16. The run fails if coverage drops below 85%; the table is on the run's summary page.
-- **test (Windows):** pytest on Windows, against the PostgreSQL that GitHub's Windows machines come with.
+- **test:** pytest with coverage on Python 3.11 to 3.14 against PostgreSQL 18 with pgvector, plus one run against PostgreSQL 16. The run fails if coverage drops below 85%; the table is on the run's summary page.
+- **test (Windows):** pytest on Windows, against the PostgreSQL that GitHub's Windows machines come with. It has no pgvector, so the resume-match tests are skipped there.
 - **evals:** scores the email-sorting rules on the sample emails and fails below 80% accuracy; the table is on the run's summary page.
-- **docker:** builds the image, starts it with `docker compose`, and checks that the app answers and can save an application.
+- **docker:** builds the image, starts it with `docker compose`, and checks that the app answers and can save an application. It also runs one resume match with the real local model.
 
 Ruff checks for mistakes (syntax errors, undefined names, unused imports, likely bugs), import order, and outdated syntax. Line length, formatting and types are not checked.
 

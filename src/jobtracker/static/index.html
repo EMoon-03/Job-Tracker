@@ -319,6 +319,23 @@ tr.row:focus{outline:none}
 .f .row2 input{flex:1}
 @media (max-width:560px){ .fgrid,.fgrid.three,.next-box{grid-template-columns:1fr} }
 .tl-add{display:flex;gap:6px;flex-wrap:wrap}
+.fit-bar{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.fit-bar select{flex:1 1 180px;min-width:0}
+.fit-out{margin-top:12px;font-size:14px;display:flex;flex-direction:column;gap:10px}
+.fit-out:empty{display:none}
+.fit-score{font-size:15px}
+.fit-score b{font-size:22px;font-weight:700;font-variant-numeric:tabular-nums}
+.fit-out h5{margin:0 0 5px;font-size:13px;font-weight:600;color:var(--muted)}
+.chips{display:flex;flex-wrap:wrap;gap:5px}
+.chips span{border:1px solid var(--line);border-radius:999px;padding:2px 9px;font-size:13px}
+.chips.miss span{border-color:var(--s-rejected);color:var(--ink)}
+.fit-sim{display:flex;flex-direction:column;gap:4px;margin:0;padding:0;list-style:none}
+.fit-sim button{all:unset;cursor:pointer;display:flex;gap:8px;width:100%;box-sizing:border-box;padding:4px 6px;border-radius:6px}
+.fit-sim button:hover,.fit-sim button:focus-visible{background:var(--line)}
+.fit-sim .n{margin-left:auto;color:var(--muted);font-variant-numeric:tabular-nums}
+.cv-list{display:flex;flex-direction:column;gap:6px;margin:0;padding:0;list-style:none}
+.cv-list li{display:flex;gap:8px;align-items:center}
+.cv-list .n{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .tl-add input[type=date]{flex:0 0 150px}
 .tl-add input[type=text]{flex:1 1 180px}
 .tl{list-style:none;margin:14px 0 0;padding:0;position:relative}
@@ -473,7 +490,17 @@ tr.row:focus{outline:none}
         <div class="f full"><label for="f_url">Posting link</label><input id="f_url" name="url" type="url" placeholder="https://"></div>
         <div class="f full"><label for="f_resume">Resume version</label><input id="f_resume" name="resume" placeholder="e.g. resume-ml-v3.pdf"></div>
         <div class="f full"><label for="f_notes">Notes</label><textarea id="f_notes" name="notes" rows="4"></textarea></div>
+        <div class="f full"><label for="f_posting">Posting text</label><textarea id="f_posting" name="posting" rows="4" placeholder="Paste the job description to compare it with a resume"></textarea></div>
       </div>
+    </div>
+    <div class="sect" id="fit-sect">
+      <h4>Resume fit</h4>
+      <div class="fit-bar">
+        <select id="fit-resume" aria-label="Resume to compare with this posting"></select>
+        <button class="btn small" id="fit-go" type="button">Check fit</button>
+        <button class="btn ghost small" id="fit-resumes" type="button">Resumes…</button>
+      </div>
+      <div class="fit-out" id="fit-out" aria-live="polite"></div>
     </div>
     <div class="sect">
       <h4>Timeline</h4>
@@ -1169,7 +1196,7 @@ document.addEventListener('scroll', () => tip.classList.remove('on'), true);
 
 /* ================= detail panel ================= */
 const drawer = $('#drawer'), scrim = $('#scrim'), form = $('#dr-form');
-const FORM_FIELDS = ['company','role','stage','type','sector','location','mode','salary','appliedDate','deadline','nextStep','followUp','source','referral','contact','url','resume','notes'];
+const FORM_FIELDS = ['company','role','stage','type','sector','location','mode','salary','appliedDate','deadline','nextStep','followUp','source','referral','contact','url','resume','notes','posting'];
 const fieldEl = k => document.getElementById('f_' + k);
 function fillSelects(){
   $('#f_type').innerHTML = options(TYPES, '', '—');
@@ -1200,7 +1227,7 @@ function openDrawer(id, prefill){
   $('#dr-delete').classList.remove('armed'); $('#dr-delete').textContent = 'Delete';
   $('#tl-date').value = TODAY(); $('#tl-text').value = '';
   $('#dr-confirm').classList.remove('open');
-  syncHeader(); syncUrl(); renderStepper(); renderTimeline(); markDirty(edit.dirty);
+  syncHeader(); syncUrl(); renderStepper(); renderTimeline(); markDirty(edit.dirty); resetFit();
   drawer.classList.add('open'); scrim.classList.add('open'); drawer.setAttribute('aria-hidden', 'false');
   $('.dr-body').scrollTop = 0;
   setTimeout(() => (isNew && !prefill ? $('#f_company') : $('#f_nextStep')).focus(), 80);
@@ -1268,6 +1295,82 @@ function saveDrawer(){
   toast(`Saved ${d.company}.`, 2200);
 }
 
+/* ================= resume fit ================= */
+const fit = {status: null, resumes: []};
+async function loadFit(){
+  try { [fit.status, fit.resumes] = await Promise.all([api('GET', '/api/match/status'), api('GET', '/api/resumes')]); }
+  catch (e) { fit.status = {available: false, reason: "Couldn't check whether the resume match is set up."}; }
+}
+function resetFit(){
+  const sel = $('#fit-resume'), out = $('#fit-out'), ok = fit.status && fit.status.available;
+  sel.innerHTML = fit.resumes.length ? options(fit.resumes.map(r => r.name)) : '<option value="">No resumes saved yet</option>';
+  const mine = edit && fit.resumes.find(r => r.name === edit.draft.resume);
+  if (mine) sel.value = mine.name;
+  sel.disabled = !fit.resumes.length;
+  $('#fit-go').disabled = !ok || !fit.resumes.length;
+  out.className = 'fit-out muted';
+  out.textContent = !fit.status ? '' : !ok ? fit.status.reason
+    : !fit.resumes.length ? 'Save the text of a resume under "Resumes…" to compare it with this posting.' : '';
+}
+async function checkFit(){
+  const out = $('#fit-out'), name = $('#fit-resume').value;
+  if (!edit || !name) return;
+  out.className = 'fit-out muted';
+  if (edit.isNew || edit.dirty) { out.textContent = 'Save your changes first, then check the fit.'; return; }
+  out.textContent = 'Comparing… the first run loads the model and can take a minute.';
+  $('#fit-go').disabled = true;
+  try {
+    const r = await api('GET', `/api/applications/${edit.id}/match?resume=${encodeURIComponent(name)}`);
+    const chips = (items, cls) => `<div class="chips ${cls}">${items.map(x => `<span>${esc(x)}</span>`).join('')}</div>`;
+    out.className = 'fit-out';
+    out.innerHTML = `<div class="fit-score"><b>${r.score}</b> / 100 similarity to <b style="font-size:inherit">${esc(r.resume)}</b>`
+      + (r.postings > 1 ? `<span class="muted"> · ${r.rank === 1 ? 'the closest' : 'number ' + r.rank} of your ${r.postings} postings with text</span>` : '') + `</div>`
+      + (r.missing.length ? `<div><h5>In the posting, not in this resume</h5>${chips(r.missing, 'miss')}</div>` : '')
+      + (r.matched.length ? `<div><h5>In both</h5>${chips(r.matched, '')}</div>` : '')
+      + (!r.missing.length && !r.matched.length ? `<div class="muted">No skills from the built-in list appear in this posting.</div>` : '')
+      + (r.similar.length ? `<div><h5>Most similar roles you already track</h5><ul class="fit-sim">${r.similar.map(a =>
+          `<li><button type="button" data-fit-open="${esc(a.id)}"><span>${esc(a.company)}${a.role ? ' – ' + esc(a.role) : ''}</span><span class="muted">${esc(a.stage)}</span><span class="n">${a.score}</span></button></li>`).join('')}</ul></div>` : '');
+  } catch (err) {
+    out.textContent = err.message || "Couldn't compare them.";
+  }
+  $('#fit-go').disabled = false;
+}
+function openResumes(){
+  const list = () => fit.resumes.length ? `<ul class="cv-list">${fit.resumes.map(r =>
+      `<li><span class="n">${esc(r.name)}</span><span class="muted">${r.text.split(/\s+/).length} words</span>
+       <button class="btn ghost small" data-cv-edit="${esc(r.name)}" type="button">Edit</button>
+       <button class="btn ghost small" data-cv-del="${esc(r.name)}" type="button">Delete</button></li>`).join('')}</ul>` : '';
+  openModal(`<h2 id="modal-title">Resumes</h2>
+    <p>Paste the text of each resume version. Use the same name you put in an application's "Resume version", so the right one is picked for you.</p>
+    <div id="cv-list">${list()}</div>
+    <input id="cv-name" placeholder="Name, e.g. Resume – ML v3" aria-label="Resume name" maxlength="300">
+    <textarea id="cv-text" rows="9" placeholder="Paste the resume's text here…" aria-label="Resume text"></textarea>
+    <div class="btns"><span class="muted" id="cv-status" style="margin-right:auto;font-size:13px"></span>
+      <button class="btn ghost" data-close type="button">Done</button>
+      <button class="btn accent" id="cv-save" type="button">Save resume</button></div>`);
+  box.onclick = async e => {
+    if (e.target.closest('[data-close]')) { closeModal(); if (edit) resetFit(); return; }
+    const ed = e.target.closest('[data-cv-edit]'), del = e.target.closest('[data-cv-del]');
+    try {
+      if (ed) { const r = fit.resumes.find(r => r.name === ed.dataset.cvEdit); $('#cv-name').value = r.name; $('#cv-text').value = r.text; $('#cv-text').focus(); return; }
+      if (del) { await api('DELETE', `/api/resumes?name=${encodeURIComponent(del.dataset.cvDel)}`); fit.resumes = await api('GET', '/api/resumes'); }
+      else if (e.target.closest('#cv-save')) {
+        const name = $('#cv-name').value.trim(), text = $('#cv-text').value.trim();
+        if (!name || text.length < 40) { $('#cv-status').textContent = 'Give it a name and paste the resume text.'; return; }
+        fit.resumes = await api('PUT', '/api/resumes', {name, text});
+        $('#cv-name').value = ''; $('#cv-text').value = ''; $('#cv-status').textContent = `Saved ${name}.`;
+      } else return;
+      $('#cv-list').innerHTML = list();
+    } catch (err) { $('#cv-status').textContent = err.message || "That didn't work."; }
+  };
+}
+$('#fit-go').addEventListener('click', checkFit);
+$('#fit-resumes').addEventListener('click', openResumes);
+$('#fit-out').addEventListener('click', e => {
+  const b = e.target.closest('[data-fit-open]');
+  if (b && state.apps.get(b.dataset.fitOpen)) openDrawer(b.dataset.fitOpen);
+});
+
 /* ================= modal ================= */
 const modal = $('#modal'), box = $('#modal-box');
 function openModal(html){ box.innerHTML = html; box.onclick = null; box.onchange = null; modal.classList.add('open'); setTimeout(() => { const f = box.querySelector('[autofocus], textarea, input, button'); if (f) f.focus(); }, 30); }
@@ -1327,6 +1430,7 @@ function openPaste(){
       closeModal();
       const pre = Object.assign({stage:'wishlist', events:[]}, r);
       if (/^https?:\/\//i.test(url)) pre.url = url;
+      pre.posting = text.slice(0, 30000);
       openDrawer(null, pre);
     } catch (err) {
       go.disabled = false;
@@ -1771,13 +1875,13 @@ $('#dr-discard').addEventListener('click', () => closeDrawer(true));
 $('#dr-keep').addEventListener('click', () => $('#dr-confirm').classList.remove('open'));
 form.addEventListener('submit', e => { e.preventDefault(); saveDrawer(); });
 drawer.addEventListener('input', e => {
-  if (e.target.closest('.tl-add')) return;
+  if (e.target.closest('.tl-add, .fit-bar')) return;
   if (e.target.id === 'f_url') syncUrl();
   if (e.target.id === 'f_company') syncHeader();
   markDirty(true);
 });
 drawer.addEventListener('change', e => {
-  if (e.target.closest('.tl-add')) return;
+  if (e.target.closest('.tl-add, .fit-bar')) return;
   if (e.target.id === 'f_close') {
     const v = e.target.value;
     if (v) setDraftStage(v);
@@ -1824,6 +1928,7 @@ async function init(){
   }).catch(() => {});
   await refresh();
   loadGmail();
+  loadFit();
   document.addEventListener('visibilitychange', () => { if (!document.hidden && !edit) { refresh(); loadGmail(); } });
 }
 init();

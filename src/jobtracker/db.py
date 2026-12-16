@@ -34,6 +34,7 @@ COLUMNS: dict[str, str] = {
     "url": "url",
     "resume": "resume",
     "notes": "notes",
+    "posting": "posting",
 }
 
 
