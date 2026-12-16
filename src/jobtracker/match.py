@@ -73,19 +73,17 @@ _local_models: dict[str, object] = {}
 
 
 def _local(model: str) -> Embed:
-    from fastembed import TextEmbedding  # imported here: it is an optional, large dependency
-
     def embed(texts: list[str]) -> list[list[float]]:
         if model not in _local_models:
+            from fastembed import TextEmbedding  # imported on first use: an optional, large dependency
             _local_models[model] = TextEmbedding(model_name=model)     # downloads the model on first use
         return [[float(x) for x in v] for v in _local_models[model].embed(texts)]
     return embed
 
 
 def _openai(model: str, key: str) -> Embed:
-    from openai import OpenAI
-
     def embed(texts: list[str]) -> list[list[float]]:
+        from openai import OpenAI
         out = OpenAI(api_key=key).embeddings.create(model=model, input=texts)
         return [d.embedding for d in sorted(out.data, key=lambda d: d.index)]
     return embed
