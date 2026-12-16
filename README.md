@@ -284,6 +284,8 @@ It needs two things, and the tracker runs as before without them:
    | Model | `BAAI/bge-small-en-v1.5`, about 70 MB, downloaded on first use | `text-embedding-3-small` |
    | Your text | stays on your computer | is sent to OpenAI |
 
+   `uv tool install` replaces what was installed before, so name every extra you use in one command. If you already use Claude for "Fill from posting", that is `uv tool install '.[claude,match]' --force`.
+
    With both installed, the local one is used; add `JOBTRACKER_EMBED=openai` to switch. Vectors from different models are kept apart, so switching just means the next check recomputes them.
 
 What the numbers mean:
