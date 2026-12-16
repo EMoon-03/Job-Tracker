@@ -5,6 +5,8 @@ from __future__ import annotations
 import asyncio
 import base64
 import datetime as dt
+import hashlib
+import json
 import logging
 import secrets
 from contextlib import asynccontextmanager, suppress
@@ -227,8 +229,15 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         return stats.stage_times(c)
 
     @app.get("/api/stats/flow")
-    def stage_flow(c=Depends(conn)):
-        return stats.flow(db.list_applications(c))
+    def stage_flow(request: Request, c=Depends(conn)):
+        """The Sankey numbers. The page asks again every half minute while Stats is open, quoting the
+        tag of the copy it already has; if nothing changed the answer is an empty 304."""
+        body = json.dumps(stats.flow(c), separators=(",", ":")).encode()
+        tag = f'"{hashlib.blake2b(body, digest_size=8).hexdigest()}"'
+        headers = {"ETag": tag, "Cache-Control": "no-cache"}
+        if request.headers.get("if-none-match") == tag:
+            return Response(status_code=304, headers=headers)
+        return Response(body, media_type="application/json", headers=headers)
 
     # ---- job-board watch (public Greenhouse, Lever and Ashby boards) ----
     @app.get("/api/boards")

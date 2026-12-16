@@ -742,13 +742,42 @@ function removeApp(id){
   chains.set(id, p);
   return p;
 }
+/* The Sankey keeps itself current. While the Stats page is on screen it asks the server every
+   half minute whether the numbers changed, quoting the tag of the copy it holds. "No change" is an
+   empty reply and nothing is redrawn. A change replaces the one copy kept here; none pile up.
+   The timer only exists while Stats is open in a visible tab. */
+const FLOW_EVERY = 30000;
+let flowTimer = null;
+async function loadFlow(){
+  const res = await fetch('/api/stats/flow', {headers: state.flowTag ? {'If-None-Match': state.flowTag} : {}});
+  if (res.status === 304) return false;
+  if (!res.ok) throw new Error(res.statusText);
+  state.flow = await res.json(); state.flowTag = res.headers.get('ETag') || '';
+  return true;
+}
+function drawFlow(){ const el = $('#flow-chart'); if (el) el.innerHTML = sankeySVG(state.flow); }
+function syncFlow(){
+  if (state.view !== 'stats') return;
+  loadFlow().then(changed => { if (changed) drawFlow(); }).catch(() => {});
+}
+async function checkFlow(){
+  if (edit || state.view !== 'stats' || document.hidden) return;
+  // Something changed (a mail sync, another tab): reload everything so the whole page agrees.
+  try { if (await loadFlow()) refresh(); } catch (e) {}
+}
+function watchFlow(){
+  const on = state.view === 'stats' && !document.hidden;
+  if (on && !flowTimer) flowTimer = setInterval(checkFlow, FLOW_EVERY);
+  if (!on && flowTimer) { clearInterval(flowTimer); flowTimer = null; }
+}
+document.addEventListener('visibilitychange', watchFlow);
 async function refresh(){
   try {
     const list = await api('GET', '/api/applications');
     const m = new Map(); list.forEach(a => { const {id, ...rest} = a; m.set(id, rest); });
     state.apps = m; state.loaded = true; state.offline = false; state.loadError = false;
     api('GET', '/api/stats/stages').then(t => { state.stageTimes = t; if (state.view === 'stats') renderView(); }).catch(() => {});
-    api('GET', '/api/stats/flow').then(f => { state.flow = f; if (state.view === 'stats') renderView(); }).catch(() => {});
+    syncFlow();
   } catch (e) {
     if (!state.loaded) state.loadError = true; else state.offline = true;
   }
@@ -1244,8 +1273,8 @@ function statsHTML(){
       ${waits.length ? waitSVG(waits) : `<div class="p-empty">Once an application moves to Assessment, Interviewing, Offer or Rejected, the days since you applied show up here.</div>`}
     </div>
     <div class="panel chart">
-      <div class="p-h"><h3>Where applications went</h3><span class="note">Every application you sent, from applying to where it stands now. Band width is the number of applications.</span></div>
-      ${sankeySVG(state.flow)}
+      <div class="p-h"><h3>Where applications went</h3><span class="note">Every application you sent, from applying to where it stands now. Band width is the number of applications. Updates on its own while this page is open.</span></div>
+      <div id="flow-chart">${sankeySVG(state.flow)}</div>
     </div>
     <div class="panel span-7 chart">
       <div class="p-h"><h3>Sent per week</h3><span class="note">Last 12 weeks · ${wk.total} sent</span></div>
@@ -1902,6 +1931,7 @@ function setView(v){
   state.view = ['board','list','stats'].includes(v) ? v : 'board';
   try { if (location.hash !== '#' + state.view) history.replaceState(null, '', '#' + state.view); } catch (e) {}
   renderTabs(); renderView(); restoreFocus(true);
+  syncFlow(); watchFlow();
 }
 $('.tabs').addEventListener('click', e => { const b = e.target.closest('.tab'); if (b) setView(b.dataset.view); });
 window.addEventListener('hashchange', () => { const h = location.hash.slice(1); if (h && h !== state.view) setView(h); });
@@ -2067,7 +2097,7 @@ async function init(){
   fillSelects();
   const d = new Date(); $('#today').textContent = `${DOW[d.getDay()]}, ${fmtDate(TODAY(), true)}`;
   const h = location.hash.slice(1); if (['board','list','stats'].includes(h)) state.view = h;
-  render();
+  render(); watchFlow();
   api('GET', '/api/config').then(c => {
     state.extract = !!c.extract; $('#btn-paste').classList.toggle('hidden', !state.extract);
     if (c.ai) document.querySelectorAll('.ai-name').forEach(el => { el.textContent = c.ai; });
