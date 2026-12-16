@@ -1,2 +1,19 @@
 # Real postings used for the extraction eval stay local (see evals/README.md)
 evals/postings/
+
+# Settings with secrets (Gmail app password, API keys). .env.example is the template.
+.env
+.env.*
+!.env.example
+
+# Database dumps from `jobtracker backup` hold every application you've logged
+jobtracker-*.sql
+
+# Python and tool caches
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
