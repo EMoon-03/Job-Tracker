@@ -36,6 +36,15 @@ services:
       DATABASE_URL: postgresql://jobtracker:jobtracker@db:5432/jobtracker
       JOBTRACKER_HOST: 0.0.0.0
       JOBTRACKER_PORT: "8765"
+    # The app never writes to its own filesystem and needs no extra privileges, so it gets none.
+    # If a future feature has to write files, give it a volume rather than removing read_only.
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
     ports:
       # Reachable from this computer only. To use another port on your side:
       #   JOBTRACKER_DOCKER_PORT=8766 docker compose up -d

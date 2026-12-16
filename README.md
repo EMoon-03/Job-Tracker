@@ -300,14 +300,21 @@ schema_migrations       which files in src/jobtracker/migrations have run
 ```sh
 uv sync                      # the app and the dev tools (pytest, ruff) into .venv
 createdb jobtracker_test     # once
-uv run pytest
-uv run ruff check .
+uv run pytest                # add --cov for a coverage table
+uv run ruff check .          # add --fix to sort imports and apply the safe fixes
 ```
 
 The tests need a running PostgreSQL. They use `postgresql:///jobtracker_test` unless `TEST_DATABASE_URL` says otherwise, and they erase everything in that database on each run, so never point it at your real tracker.
 
-[GitHub Actions](.github/workflows/ci.yml) runs the same two commands on every pull request and every push to `main`: ruff once, and the tests on Python 3.11 to 3.14 against PostgreSQL 18, plus one run against PostgreSQL 16. A third job builds the Docker image, starts it with `docker compose`, and checks that the app answers and can save an application.
+[GitHub Actions](.github/workflows/ci.yml) runs these on every pull request and every push to `main`:
 
-Ruff checks for real mistakes only (syntax errors, undefined names, unused imports, likely bugs). Formatting and import order are not enforced.
+- **lint:** ruff, once.
+- **test:** pytest with coverage on Python 3.11 to 3.14 against PostgreSQL 18, plus one run against PostgreSQL 16. The run fails if coverage drops below 85%; the table is on the run's summary page.
+- **test (Windows):** pytest on Windows, against the PostgreSQL that GitHub's Windows machines come with.
+- **docker:** builds the image, starts it with `docker compose`, and checks that the app answers and can save an application.
+
+Ruff checks for mistakes (syntax errors, undefined names, unused imports, likely bugs), import order, and outdated syntax. Line length, formatting and types are not checked.
+
+[Dependabot](.github/dependabot.yml) opens a pull request once a month when the GitHub Actions, Python packages or Docker images have newer versions.
 
 ## Interactive docs are at `http://localhost:8765/docs`.
