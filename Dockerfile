@@ -32,7 +32,8 @@ RUN --mount=type=cache,target=/root/.cache/uv \
 # ---- runtime: the same base image plus the finished virtual environment, nothing else
 FROM python:3.13-slim
 
-# /cache holds the embedding model; compose.yaml mounts a volume there.
+# /cache holds the embedding model and the downloader's own files; compose.yaml mounts a volume
+# there, because the rest of the container's filesystem is read-only.
 RUN useradd --create-home --uid 10001 app && mkdir /cache && chown app:app /cache
 
 COPY --from=build --chown=app:app /app/.venv /app/.venv
@@ -43,7 +44,8 @@ ENV PATH="/app/.venv/bin:$PATH" \
     PYTHONUNBUFFERED=1 \
     JOBTRACKER_HOST=0.0.0.0 \
     JOBTRACKER_PORT=8765 \
-    FASTEMBED_CACHE_PATH=/cache/fastembed
+    FASTEMBED_CACHE_PATH=/cache/fastembed \
+    HF_HOME=/cache/huggingface
 
 USER app
 WORKDIR /home/app
