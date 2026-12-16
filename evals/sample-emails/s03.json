@@ -1,0 +1,8 @@
+{
+  "id": "s03",
+  "date": "2026-11-03",
+  "from_name": "Workday",
+  "from_addr": "ridgeback@myworkday.example",
+  "subject": "Thank You For Applying!",
+  "body": "Dear Sam,\n\nThank you for your interest in the following position: Flight Software Engineer Intern. Your resume has been successfully submitted. You can check the status of your application at any time from your candidate home.\n\nRidgeback Aerospace"
+}

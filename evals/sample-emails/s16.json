@@ -1,0 +1,8 @@
+{
+  "id": "s16",
+  "date": "2026-11-16",
+  "from_name": "CodeSignal",
+  "from_addr": "notifications@codesignal.example",
+  "subject": "Assessment completed: Quillmark Coding Assessment",
+  "body": "Hi Sam,\n\nYou have completed the Quillmark Coding Assessment on November 12. Your results have been shared with Quillmark.\n\nThe CodeSignal Team"
+}

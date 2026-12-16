@@ -95,6 +95,22 @@ jobs:
       - run: uv sync --locked
       - run: uv run pytest
 
+  evals:
+    name: evals (email sorting)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+      - uses: astral-sh/setup-uv@07a047e608db84b3d8c06cd9a7c7dcc9c355c18e # v10.3.2
+        with:
+          python-version: "3.13"
+      - run: uv sync --locked
+      # A regression gate: the rules scored 85.7% on these invented emails when the floor was set.
+      # "Fill from a job posting" has its own eval, but it needs a paid AI key, so it runs locally.
+      - name: Score the email rules on the sample set
+        shell: bash
+        run: uv run jobtracker eval-email evals/sample-emails --min-accuracy 80 | tee -a "$GITHUB_STEP_SUMMARY"
+
   docker:
     runs-on: ubuntu-latest
     timeout-minutes: 10

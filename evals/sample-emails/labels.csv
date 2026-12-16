@@ -1,0 +1,29 @@
+id,label,note,date,from,subject
+s01,applied,,2026-11-01,careers@harborline.example,Thank you for applying to Harborline!
+s02,applied,,2026-11-02,no-reply@pinecrest.example,We have received your application
+s03,applied,,2026-11-03,ridgeback@myworkday.example,Thank You For Applying!
+s04,applied,,2026-11-04,jobs-noreply@linkedin.example,"Sam, your application was sent to Tallow & Finch"
+s05,applied,,2026-11-05,indeedapply@indeed.example,Indeed Application: Junior Software Engineer
+s06,applied,,2026-11-06,no-reply@ashby.example,Thanks for applying!
+s07,rejected,,2026-11-07,no-reply@pinecrest.example,Update on your application to Pinecrest
+s08,rejected,,2026-11-08,careers@harborline.example,Your application for Machine Learning Intern (Summer 2027)
+s09,rejected,,2026-11-09,ridgeback@myworkday.example,Ridgeback Aerospace Application Update - Req R18822
+s10,rejected,,2026-11-10,campus@tallowfinch.example,Thank you from Tallow & Finch
+s11,rejected,,2026-11-11,talent@copperline.example,Copperline Application Update
+s12,assessment,,2026-11-12,notifications@codesignal.example,Quillmark invited you to take the Quillmark Coding Assessment
+s13,assessment,,2026-11-13,support@hackerrank.example,Your invite to the Harborline 2027 Intern Test expires in 2 days
+s14,assessment,,2026-11-14,tallowfinch@myworkday.example,Next Steps: Technical Assessment for 2027 Technology Intern
+s15,assessment,,2026-11-15,talent@copperline.example,Copperline Pre-Recorded Video Interview Request - Junior Software Engineer
+s16,assessment_done,,2026-11-16,notifications@codesignal.example,Assessment completed: Quillmark Coding Assessment
+s17,interview,,2026-11-17,dana.whitlock@pinecrest.example,Interview with Pinecrest - Data Engineer I
+s18,interview,,2026-11-18,calendar-notification@calendar.example,Notification: Video Interview with Sam Okafor - JR5510 Junior Software Engineer
+s19,interview,,2026-11-19,marcus.bell@ridgeback.example,Ridgeback Aerospace - phone screen
+s20,offer,,2026-11-20,dana.whitlock@pinecrest.example,Your offer from Pinecrest
+s21,viewed,,2026-11-21,jobs-noreply@linkedin.example,Your application was viewed by Tallow & Finch
+s22,other,,2026-11-22,jobalerts-noreply@linkedin.example,Application Developer Intern at Brightwater and 12 more jobs
+s23,other,,2026-11-23,no-reply@greenhouse.example,Security code for your application to Quillmark
+s24,other,,2026-11-24,events@harborline.example,Update on your interest in Inside Harborline: Careers in Data & AI
+s25,other,,2026-11-25,careers@copperline.example,You've withdrawn your Copperline job application
+s26,other,,2026-11-26,hello@stackweekly.example,He got the job without a single interview
+s27,other,,2026-11-27,team@fenwicktalent.example,Complete your application for Senior Backend Engineer
+s28,other,,2026-11-28,no-reply@pinecrest.example,Pinecrest Application - Under Review

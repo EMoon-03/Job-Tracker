@@ -1,0 +1,8 @@
+{
+  "id": "s02",
+  "date": "2026-11-02",
+  "from_name": "Pinecrest Recruiting",
+  "from_addr": "no-reply@pinecrest.example",
+  "subject": "We have received your application",
+  "body": "Hello Sam,\n\nWe have received your application for Data Engineer I. We are currently reviewing it and will contact you if we would like to move ahead.\n\nPinecrest Talent Acquisition"
+}

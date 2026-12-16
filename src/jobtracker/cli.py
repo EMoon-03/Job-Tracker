@@ -43,6 +43,14 @@ def main(argv: list[str] | None = None) -> None:
     ev.add_argument("--limit", type=int, help="only run the first N postings (a cheap trial run)")
     el = sub.add_parser("eval-labels", help="create a blank label file for every posting that has none")
     el.add_argument("folder", help="folder of name.txt postings")
+    em = sub.add_parser("eval-email", help="measure the Gmail sync's email sorting against labeled emails")
+    em.add_argument("folder", help="folder of ID.json emails with a labels.csv (see evals/README.md)")
+    em.add_argument("--min-accuracy", type=float, metavar="PCT", help="exit with an error below this accuracy, e.g. 90")
+    em.add_argument("--min-macro-f1", type=float, metavar="PCT", help="exit with an error below this macro F1")
+    ef = sub.add_parser("eval-email-fetch", help="download your job emails into a folder to label (needs GMAIL_* in .env)")
+    ef.add_argument("folder", help="where to put them, e.g. evals/emails (kept out of git)")
+    ef.add_argument("--since", help="fetch mail from this date (YYYY-MM-DD); default: the last 180 days")
+    ef.add_argument("--limit", type=int, default=600, help="most emails to fetch (default 600)")
 
     inst = sub.add_parser("install", help="run in the background, start on login, add a launcher entry")
     inst.add_argument("--no-start", action="store_true", help="set it up but don't start it now")
@@ -72,6 +80,10 @@ def main(argv: list[str] | None = None) -> None:
 
     if cmd in ("eval-extract", "eval-labels"):
         _evaluate(cmd, args, s)
+        return
+
+    if cmd in ("eval-email", "eval-email-fetch"):
+        _evaluate_email(cmd, args, s)
         return
 
     if cmd != "backup":
@@ -189,6 +201,51 @@ def _evaluate(cmd: str, args: argparse.Namespace, s) -> None:
     raw, md = evals.save(result, Path(args.out) if args.out else folder.resolve().parent / "results")
     print(evals.report(result, misses=False))
     print(f"Full report with every miss: {md}\nRaw outcomes: {raw}")
+
+
+def _evaluate_email(cmd: str, args: argparse.Namespace, s) -> None:
+    """`eval-email-fetch` and `eval-email`: neither needs the database."""
+    import datetime as dt
+    from pathlib import Path
+
+    from . import email_evals, evals
+    folder = Path(args.folder)
+    if cmd == "eval-email-fetch":
+        from . import gmail_sync, harper
+        try:
+            since = dt.date.fromisoformat(args.since) if args.since else dt.date.today() - dt.timedelta(days=180)
+        except ValueError:
+            sys.exit("--since takes a date like 2026-08-01")
+        try:
+            mails = gmail_sync.fetch_mail(s, since, known=set(), limit=args.limit)
+        except gmail_sync.GmailError as e:
+            sys.exit(str(e))
+        # Harper digests and your own sent mail never reach the rules, so they don't belong in the test set.
+        written, added = email_evals.save_fetched(folder, mails, skip=(harper.HARPER_DOMAIN, s.gmail_address or ""))
+        print(f"Saved {written} emails to {folder}; {added} new rows in {folder / email_evals.LABELS_FILE} to label.\n"
+              f"These are your real emails: keep the folder out of git (evals/emails/ already is).")
+        return
+    try:
+        emails, unlabeled, missing = email_evals.load_emails(folder)
+    except evals.EvalError as e:
+        sys.exit(str(e))
+    if unlabeled:
+        print(f"Skipping {len(unlabeled)} emails with no label yet.", file=sys.stderr)
+    if missing:
+        print(f"Skipping {len(missing)} labeled emails with no ID.json "
+              f"(run `jobtracker eval-email-fetch {folder}`).", file=sys.stderr)
+    if not emails:
+        sys.exit(f"No labeled emails in {folder}.")
+    result = email_evals.run(emails)
+    summary = email_evals.summarize(result)
+    full = folder / "report.md"
+    full.write_text(email_evals.report(result, summary), encoding="utf-8")
+    print(email_evals.report(result, summary, misses=False))
+    print(f"Full report with every miss (it quotes subject lines): {full}")
+    for name, floor, got in (("accuracy", args.min_accuracy, summary["accuracy"]),
+                             ("macro F1", args.min_macro_f1, summary["macro_f1"])):
+        if floor is not None and 100 * got < floor:
+            sys.exit(f"{name} {100 * got:.1f}% is below the required {floor:g}%")
 
 
 def _find_pg_dump() -> str | None:

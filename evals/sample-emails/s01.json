@@ -1,0 +1,8 @@
+{
+  "id": "s01",
+  "date": "2026-11-01",
+  "from_name": "Harborline Careers",
+  "from_addr": "careers@harborline.example",
+  "subject": "Thank you for applying to Harborline!",
+  "body": "Hi Sam,\n\nThanks for applying to Harborline! Your application for the Machine Learning Intern (Summer 2027) role has been received and will be reviewed by our recruiting team. If your background matches what we're looking for, we'll be in touch.\n\nThe Harborline Team"
+}
