@@ -35,6 +35,15 @@ def main(argv: list[str] | None = None) -> None:
     gs = sub.add_parser("sync-gmail", help="pull new application emails from Gmail (needs GMAIL_* in .env)")
     gs.add_argument("--since", help="scan mail from this date (YYYY-MM-DD); default: since the last sync")
 
+    ev = sub.add_parser("eval-extract", help="measure 'Fill from a job posting' against hand-labeled postings")
+    ev.add_argument("folder", help="folder of name.txt postings with name.json labels (see evals/README.md)")
+    ev.add_argument("--ai", action="append", choices=["claude", "openai"],
+                    help="which AI to test; repeat for both (default: every one that has a key)")
+    ev.add_argument("--out", help="where to write the report (default: a results folder beside the test set)")
+    ev.add_argument("--limit", type=int, help="only run the first N postings (a cheap trial run)")
+    el = sub.add_parser("eval-labels", help="create a blank label file for every posting that has none")
+    el.add_argument("folder", help="folder of name.txt postings")
+
     inst = sub.add_parser("install", help="run in the background, start on login, add a launcher entry")
     inst.add_argument("--no-start", action="store_true", help="set it up but don't start it now")
     sub.add_parser("restart", help="restart the background app (after editing settings or updating)")
@@ -59,6 +68,10 @@ def main(argv: list[str] | None = None) -> None:
         from .install import restart
         for m in restart(s):
             print(m)
+        return
+
+    if cmd in ("eval-extract", "eval-labels"):
+        _evaluate(cmd, args, s)
         return
 
     if cmd != "backup":
@@ -141,6 +154,41 @@ def main(argv: list[str] | None = None) -> None:
         threading.Timer(1.2, lambda: webbrowser.open(url)).start()
     uvicorn.run("jobtracker.main:app", host=host, port=port,
                 reload=getattr(args, "reload", False), log_level="warning")
+
+
+def _evaluate(cmd: str, args: argparse.Namespace, s) -> None:
+    """`eval-labels` and `eval-extract`: neither needs the database."""
+    import dataclasses
+    from pathlib import Path
+
+    from . import evals, extract
+    folder = Path(args.folder)
+    try:
+        if cmd == "eval-labels":
+            made = evals.write_label_templates(folder)
+            print(f"Created {len(made)} label files to fill in: " + ", ".join(made) if made
+                  else "Every posting already has a label file.")
+            return
+        cases, unlabeled = evals.load_cases(folder)
+    except evals.EvalError as e:
+        sys.exit(str(e))
+    if unlabeled:
+        print(f"Skipping {len(unlabeled)} postings with no labels (run `jobtracker eval-labels {folder}`): "
+              + ", ".join(unlabeled))
+    cases = cases[:args.limit] if args.limit else cases
+    if not cases:
+        sys.exit(f"No labeled postings in {folder}. Each posting needs name.txt and name.json.")
+    ready = [n for n in (args.ai or list(extract.PROVIDERS))
+             if extract.provider(dataclasses.replace(s, ai_provider=n))]
+    for n in args.ai or []:
+        if n not in ready:
+            sys.exit(f"{extract.PROVIDERS[n][1]} isn't set up: add its API key and install its extra (see README).")
+    if not ready:
+        sys.exit("No AI is set up. Add ANTHROPIC_API_KEY or OPENAI_API_KEY and install that extra (see README).")
+    result = evals.run(cases, s, ready, progress=lambda m: print(f"  {m}", file=sys.stderr))
+    raw, md = evals.save(result, Path(args.out) if args.out else folder.resolve().parent / "results")
+    print(evals.report(result, misses=False))
+    print(f"Full report with every miss: {md}\nRaw outcomes: {raw}")
 
 
 def _find_pg_dump() -> str | None:

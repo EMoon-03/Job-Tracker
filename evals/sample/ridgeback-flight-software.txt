@@ -1,0 +1,17 @@
+RIDGEBACK AEROSPACE SYSTEMS LLC
+Software Engineer, Flight Software
+Huntsville, Alabama (on site, five days a week)
+
+Ridgeback builds guidance units for small launch vehicles under contract to the U.S. Space Force.
+
+Responsibilities
+- Write and test C++ for the navigation filter on our flight computer
+- Build hardware-in-the-loop tests and keep them green
+- Review peers' code against our flight software standard
+
+Requirements
+- BS in computer science, aerospace engineering or similar
+- C or C++ in an embedded or real-time setting
+- Must be a U.S. person; this position requires the ability to obtain a Secret clearance
+
+This is a full-time position. Applications close this Friday.

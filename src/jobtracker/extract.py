@@ -125,8 +125,9 @@ def clean(raw: dict) -> dict:
     return out
 
 
-def extract_posting(text: str, settings: "Settings") -> dict:
-    prompt = PROMPT.format(today=dt.date.today().isoformat(), posting=text[:15000])
+def extract_posting(text: str, settings: "Settings", today: dt.date | None = None) -> dict:
+    """`today` anchors relative deadlines ("apply by Friday"); the eval pins it so runs are repeatable."""
+    prompt = PROMPT.format(today=(today or dt.date.today()).isoformat(), posting=text[:15000])
     return clean(_ask(prompt, settings, max_tokens=800))
 
 

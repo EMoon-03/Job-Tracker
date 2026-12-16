@@ -1,0 +1,20 @@
+Machine Learning Intern, Summer 2027
+Harborline Ledger Inc.  ·  New York, NY  ·  Hybrid (3 days in office)
+
+About us
+Harborline Ledger builds reconciliation software for mid-size banks and credit unions. Our matching
+engine clears about two million transactions a day.
+
+The role
+You'll join the Matching team for 11 weeks and work on the model that pairs ledger entries with bank
+statement lines. Expect to build features from transaction text, run offline evaluations and ship one
+improvement behind a flag.
+
+What we're looking for
+- Enrolled in a BS or MS program in computer science, statistics or a related field
+- Python, pandas and scikit-learn; PyTorch is a plus
+- Comfortable explaining an evaluation result to people who aren't engineers
+
+Pay: $48 to $55 an hour, depending on degree level.
+Applications close January 31, 2027.
+Apply at https://careers.harborline.example/jobs/ml-intern-2027

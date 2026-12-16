@@ -1,0 +1,14 @@
+{
+  "as_of": "2026-12-14",
+  "expected": {
+    "company": ["Meridian County Office of Management and Budget", "Meridian County"],
+    "role": ["Budget Analyst", "Budget Analyst (12-month contract)"],
+    "type": "Contract",
+    "sector": "Government",
+    "location": "Trenton, NJ",
+    "mode": "",
+    "salary": "$38.50/hr",
+    "deadline": "2027-01-15",
+    "url": ""
+  }
+}
