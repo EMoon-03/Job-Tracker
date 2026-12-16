@@ -101,9 +101,9 @@ def parse_message(raw: bytes, gm_msgid: str, thread_id: str, account: str = "") 
     try:
         received = email.utils.parsedate_to_datetime(str(msg.get("Date")))
         if received.tzinfo is None:
-            received = received.replace(tzinfo=dt.timezone.utc)
+            received = received.replace(tzinfo=dt.UTC)
     except (TypeError, ValueError):
-        received = dt.datetime.now(dt.timezone.utc)
+        received = dt.datetime.now(dt.UTC)
     plain = html_body = ""
     for part in msg.walk():
         if part.is_multipart() or part.get_content_disposition() == "attachment":

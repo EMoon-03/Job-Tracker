@@ -50,7 +50,7 @@ def _installed(module: str) -> bool:
     return True
 
 
-def provider(settings: "Settings") -> str | None:
+def provider(settings: Settings) -> str | None:
     """Which AI to use: the one JOBTRACKER_AI names, else whichever has a key (Claude first). None if neither works."""
     keys = {"claude": settings.anthropic_api_key, "openai": settings.openai_api_key}
     order = [settings.ai_provider] if settings.ai_provider in PROVIDERS else ["claude", "openai"]
@@ -60,16 +60,16 @@ def provider(settings: "Settings") -> str | None:
     return None
 
 
-def provider_label(settings: "Settings") -> str | None:
+def provider_label(settings: Settings) -> str | None:
     name = provider(settings)
     return PROVIDERS[name][1] if name else None
 
 
-def is_available(settings: "Settings") -> bool:
+def is_available(settings: Settings) -> bool:
     return provider(settings) is not None
 
 
-def _ask(prompt: str, settings: "Settings", max_tokens: int) -> dict:
+def _ask(prompt: str, settings: Settings, max_tokens: int) -> dict:
     """Send one prompt that asks for a JSON object; return the parsed object."""
     name = provider(settings)
     if name == "claude":
@@ -125,7 +125,7 @@ def clean(raw: dict) -> dict:
     return out
 
 
-def extract_posting(text: str, settings: "Settings", today: dt.date | None = None) -> dict:
+def extract_posting(text: str, settings: Settings, today: dt.date | None = None) -> dict:
     """`today` anchors relative deadlines ("apply by Friday"); the eval pins it so runs are repeatable."""
     prompt = PROMPT.format(today=(today or dt.date.today()).isoformat(), posting=text[:15000])
     return clean(_ask(prompt, settings, max_tokens=800))
@@ -140,7 +140,7 @@ Subject: {subject}
 {body}"""
 
 
-def classify_email(subject: str, body: str, settings: "Settings") -> dict:
+def classify_email(subject: str, body: str, settings: Settings) -> dict:
     """Fallback used by the Gmail sync when the rules can't tell which company an email is from."""
     if not is_available(settings):
         return {}

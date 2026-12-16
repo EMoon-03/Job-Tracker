@@ -5,11 +5,10 @@ import psycopg
 import pytest
 from fastapi.testclient import TestClient
 
+from conftest import TEST_DB
 from jobtracker import demo
 from jobtracker.config import get_settings
 from jobtracker.main import DEMO_MAX_APPLICATIONS, create_app
-
-from conftest import TEST_DB
 
 
 def _client(**overrides):

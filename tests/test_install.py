@@ -3,10 +3,9 @@ import os
 import psycopg
 import pytest
 
+from conftest import TEST_DB
 from jobtracker import config, install
 from jobtracker.config import get_settings
-
-from conftest import TEST_DB
 
 
 @pytest.fixture

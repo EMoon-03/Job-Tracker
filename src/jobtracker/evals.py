@@ -22,8 +22,9 @@ import random
 import re
 import statistics
 import time
+from collections.abc import Callable
 from pathlib import Path
-from typing import TYPE_CHECKING, Callable
+from typing import TYPE_CHECKING
 
 from . import extract
 
@@ -196,7 +197,7 @@ def prompt_id() -> str:
     return hashlib.sha256(extract.PROMPT.encode()).hexdigest()[:8]
 
 
-def run(cases: list[Case], settings: "Settings", providers: list[str],
+def run(cases: list[Case], settings: Settings, providers: list[str],
         progress: Callable[[str], None] | None = None) -> dict:
     """Run every case through each provider. A failed call marks all of its fields "failed": none count as correct,
     not even the ones the posting leaves blank."""
